@@ -201,9 +201,9 @@ function Home() {
                   </span>
                 );
               })}
-              {!todayEv.length && (
-                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
-                  आज कुनै विशेष कार्यक्रम/बिदा छैन
+              {!todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && (
+                <span className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
+                  कार्यक्रम: छैन
                 </span>
               )}
             </div>

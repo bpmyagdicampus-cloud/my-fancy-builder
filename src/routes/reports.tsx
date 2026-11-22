@@ -161,7 +161,11 @@ function Monthly() {
                       </td>,
                       <td key={c.id + "a"}>
                         {es.length
-                          ? `${es.reduce((a, e) => a + e.lh, 0)} ${[...new Set(es.flatMap((e) => e.codes))].join(", ")}`
+                          ? [
+                              es.reduce((a, e) => a + e.lh, 0) || "",
+                              [...new Set(es.flatMap((e) => e.codes))].join(", "),
+                              [...new Set(es.map((e) => e.notHeld).filter(Boolean))].join(" "),
+                            ].filter((x) => x !== "").join(" ")
                           : ""}
                       </td>,
                     ];
@@ -275,7 +279,7 @@ function Daily() {
                   <td>
                     {e.topic}
                     <br />
-                    {e.lh} LH
+                    {e.notHeld ? e.notHeld : `${e.lh} LH`}
                   </td>
                   <td>
                     P {p} / A {a} (Total {e.total})

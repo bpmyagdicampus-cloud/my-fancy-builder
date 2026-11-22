@@ -36,6 +36,8 @@ export type Diary = {
   reasons: string;
   codes: string[];
   lh: number;
+  /** Set when the period was not taught: SA = students absent, TA = teacher absent. */
+  notHeld?: "SA" | "TA";
   unitId: string;
   topic: string;
   methods: string;

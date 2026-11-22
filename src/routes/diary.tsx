@@ -268,6 +268,21 @@ function DiaryPage() {
               />
             </div>
             <div>
+              <label className="lbl">Period not held · पिरियड नभएको कारण</label>
+              <select
+                className="field"
+                value={ed.notHeld ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value as "SA" | "TA" | "";
+                  set({ notHeld: v || undefined, ...(v ? { lh: 0 } : {}) });
+                }}
+              >
+                <option value="">पढाइ भयो (held)</option>
+                <option value="SA">SA · विद्यार्थी अनुपस्थित (students absent)</option>
+                <option value="TA">TA · शिक्षक अनुपस्थित (teacher absent)</option>
+              </select>
+            </div>
+            <div>
               <label className="lbl">Unit · एकाइ</label>
               <select
                 className="field"
