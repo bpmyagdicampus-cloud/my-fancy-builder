@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { selectActiveNotice } from "@/lib/data/notices";
 import {
   Dialog,
   DialogContent,
@@ -63,14 +63,7 @@ export function GlobalNoticeModal() {
     let cancelled = false;
     (async () => {
       try {
-        // table is not in generated types yet → loose cast
-        const { data, error } = await (supabase as any)
-          .from("popup_notices")
-          .select("*")
-          .eq("is_active", true)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        const { data, error } = await selectActiveNotice();
         if (cancelled || error || !data) return;
         setNotice(data as PopupNotice);
         if (!wasDismissed(data.id)) setOpen(true);

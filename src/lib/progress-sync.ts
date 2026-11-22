@@ -1,8 +1,7 @@
-import { supabase } from "@/integrations/supabase/client";
+import * as D from "@/lib/data/progress";
 import { bsToAd } from "@/lib/bs";
 import { studentsOf, type Data } from "@/lib/store";
 
-const sb = supabase as any;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** "2083/84" → 2083 (श्रावण १ = BS month 04) */
@@ -77,35 +76,24 @@ export function buildOwnProgress(params: {
 /** Upsert own rows; remove rows of this teacher/year whose class no longer exists */
 export async function syncOwnProgress(userId: string, yearName: string, rows: ProgressRow[]) {
   if (rows.length) {
-    const { error } = await sb
-      .from("class_progress_snapshots")
-      .upsert(rows, { onConflict: "teacher_user_id,academic_year,local_class_id" });
+    const { error } = await D.upsertProgressSnapshots(rows);
     if (error) throw error;
   }
   const keep = new Set(rows.map((r) => r.local_class_id));
-  const { data: existing, error: selErr } = await sb
-    .from("class_progress_snapshots")
-    .select("id,local_class_id")
-    .eq("teacher_user_id", userId)
-    .eq("academic_year", yearName);
+  const { data: existing, error: selErr } = await D.selectOwnProgressIds(userId, yearName);
   if (selErr) throw selErr;
   const stale = ((existing ?? []) as { id: string; local_class_id: string }[])
     .filter((r) => !keep.has(r.local_class_id))
     .map((r) => r.id);
   if (stale.length) {
-    const { error } = await sb.from("class_progress_snapshots").delete().in("id", stale);
+    const { error } = await D.deleteProgressSnapshots(stale);
     if (error) throw error;
   }
 }
 
 /** विभाग प्रमुख/admin को लागि: विभाग र वर्ष अनुसार सबै शिक्षकका कक्षा */
 export async function loadDeptProgress(departmentId: string, yearName: string): Promise<ProgressRow[]> {
-  const { data, error } = await sb
-    .from("class_progress_snapshots")
-    .select("*")
-    .eq("department_id", departmentId)
-    .eq("academic_year", yearName)
-    .order("teacher_name", { ascending: true });
+  const { data, error } = await D.selectDeptProgress(departmentId, yearName);
   if (error) throw error;
   return (data ?? []) as ProgressRow[];
 }

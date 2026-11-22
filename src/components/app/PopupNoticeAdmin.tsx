@@ -2,14 +2,13 @@ import { RowActions } from "@/components/app/RowActions";
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { EntryDetails } from "@/components/app/EntryDetails";
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import * as N from "@/lib/data/notices";
 import { Switch } from "@/components/ui/switch";
 import { NOTICE_META, noticeMeta, type NoticeType, type PopupNotice } from "./GlobalNoticeModal";
 
 const errText = (e: unknown) =>
   e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as any).message) : String(e);
 
-const db = () => (supabase as any).from("popup_notices");
 
 export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
   const [viewed, setViewed] = useState<PopupNotice | null>(null);
@@ -23,7 +22,7 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
   const editRef = useEditScroll(editingId);
 
   const load = useCallback(async () => {
-    const { data, error } = await db().select("*").order("created_at", { ascending: false });
+    const { data, error } = await N.selectAllNotices();
     if (error) setErr(errText(error));
     else {
       setItems((data ?? []) as PopupNotice[]);
@@ -64,8 +63,8 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
       is_active: form.active,
     };
     const { error } = editingId
-      ? await db().update(payload).eq("id", editingId)
-      : await db().insert({ ...payload, created_by: userId ?? null });
+      ? await N.updateNotice(editingId, payload)
+      : await N.insertNotice({ ...payload, created_by: userId ?? null });
     setBusy(false);
     if (error) return setErr(errText(error));
     setOk(editingId ? "✅ सूचना अपडेट भयो।" : "✅ सूचना प्रकाशित भयो।");
@@ -75,14 +74,14 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
 
   const toggle = async (n: PopupNotice, next: boolean) => {
     setItems((xs) => xs.map((x) => (x.id === n.id ? { ...x, is_active: next } : x))); // optimistic
-    const { error } = await db().update({ is_active: next }).eq("id", n.id);
+    const { error } = await N.setNoticeActive(n.id, next);
     if (error) setErr(errText(error));
     await load();
   };
 
   const remove = async (n: PopupNotice) => {
     if (!confirm(`"${n.title}" मेट्ने? (Delete this notice?)`)) return;
-    const { error } = await db().delete().eq("id", n.id);
+    const { error } = await N.deleteNotice(n.id);
     if (error) return setErr(errText(error));
     await load();
   };
