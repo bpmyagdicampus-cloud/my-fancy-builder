@@ -17,7 +17,7 @@ import { GlobalNoticeModal } from "../components/app/GlobalNoticeModal";
 import { LeaveSync } from "../components/app/LeaveSync";
 import { ProgressSync } from "../components/app/ProgressSync";
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { reportError } from "../lib/error-report";
 import { initPwa } from "../lib/pwa";
 
 function NotFoundComponent() {
@@ -46,7 +46,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    reportError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
