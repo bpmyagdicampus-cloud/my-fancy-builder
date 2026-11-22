@@ -86,8 +86,8 @@ export async function loadYears(): Promise<R<AcademicYear[]>> {
 export async function loadOverview(departmentId: string, year: string, includeBudget = false): Promise<R<Overview>> {
   try {
     const [p, a] = await Promise.all([
-      sb.from("dm_plans").select("id,status").eq("department_id", departmentId).eq("academic_year", year),
-      sb.from("dm_activities").select("id,status,progress_pct").eq("department_id", departmentId).eq("academic_year", year),
+      D.selectOverviewPlans(departmentId, year),
+      D.selectOverviewActivities(departmentId, year),
     ]);
     if (p.error) return { ok: false, error: niceDmError(p.error) };
     if (a.error) return { ok: false, error: niceDmError(a.error) };
@@ -108,8 +108,8 @@ export async function loadOverview(departmentId: string, year: string, includeBu
 
     if (includeBudget) {
       const [bl, ex] = await Promise.all([
-        sb.from("dm_budget_lines").select("id,plan_id,activity_id,proposed,approved,status").eq("department_id", departmentId),
-        sb.from("dm_expenses").select("id,line_id,plan_id,activity_id,expense_date,amount").eq("department_id", departmentId),
+        D.selectOverviewBudgetLines(departmentId),
+        D.selectOverviewExpenses(departmentId),
       ]);
       if (!bl.error && bl.data) {
         const yearLines = (bl.data as any[]).filter(
@@ -132,7 +132,7 @@ export async function loadOverview(departmentId: string, year: string, includeBu
           }
         }
         if (lineIds.size > 0) {
-          const rv = await sb.from("dm_budget_revisions").select("id,line_id,status").eq("status", "pending");
+          const rv = await D.selectPendingRevisions();
           if (!rv.error && rv.data) {
             pendingRevisions = (rv.data as any[]).filter((r) => lineIds.has(r.line_id)).length;
           }
@@ -320,7 +320,7 @@ export const deleteActivity = (id: string) => run(D.deleteActivityRow(id), () =>
 /** Loads teachers in the department (uses dm_dept_teachers RPC if installed, falling back to readable profiles). */
 export async function loadDeptTeachers(deptId: string, deptName = ""): Promise<DeptTeacher[]> {
   try {
-    const rpc = await sb.rpc("dm_dept_teachers", { _dept: deptId });
+    const rpc = await D.rpcDeptTeachers(deptId);
     if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0) {
       return rpc.data.map((r: any) => ({
         user_id: r.user_id,
@@ -333,7 +333,7 @@ export async function loadDeptTeachers(deptId: string, deptName = ""): Promise<D
     /* fallback below */
   }
   try {
-    const { data, error } = await sb.from("profiles").select("id,name,designation,dept").order("name");
+    const { data, error } = await D.selectDeptProfiles();
     if (error || !data) return [];
     const dn = deptName.trim().toLowerCase();
     const all = (data as any[]).map((p) => ({
@@ -376,7 +376,7 @@ export const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const loadEvidence = (dept: string) =>
   run(
-    sb.from("dm_evidence").select("*").eq("department_id", dept).order("uploaded_at", { ascending: false }),
+    D.selectEvidence(dept),
     (d) => (d ?? []) as DmEvidence[]
   );
 
@@ -401,11 +401,9 @@ export async function uploadEvidence(opts: {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80) || "evidence";
   const path = `${dept}/${Date.now()}-${safeName}`;
   try {
-    const up = await sb.storage.from("dept-evidence").upload(path, file, { contentType: mime, upsert: false });
+    const up = await D.uploadEvidenceFile(path, file, mime);
     if (up.error) return { ok: false, error: niceDmError(up.error) };
-    const ins = await sb
-      .from("dm_evidence")
-      .insert({
+    const ins = await D.insertEvidence({
         department_id: dept,
         activity_id: activityId || null,
         expense_id: expenseId || null,
@@ -413,11 +411,9 @@ export async function uploadEvidence(opts: {
         file_name: file.name,
         mime,
         size_bytes: file.size,
-      })
-      .select("*")
-      .single();
+      });
     if (ins.error) {
-      void sb.storage.from("dept-evidence").remove([path]);
+      void D.removeEvidenceFiles([path]);
       return { ok: false, error: niceDmError(ins.error) };
     }
     return { ok: true, data: ins.data as DmEvidence };
@@ -428,7 +424,7 @@ export async function uploadEvidence(opts: {
 
 export async function getEvidenceUrl(filePath: string): Promise<R<string>> {
   try {
-    const { data, error } = await sb.storage.from("dept-evidence").createSignedUrl(filePath, 3600);
+    const { data, error } = await D.signedEvidenceUrl(filePath);
     if (error || !data?.signedUrl) return { ok: false, error: niceDmError(error ?? "Could not open file.") };
     return { ok: true, data: data.signedUrl };
   } catch (e) {
@@ -437,10 +433,10 @@ export async function getEvidenceUrl(filePath: string): Promise<R<string>> {
 }
 
 export async function deleteEvidence(ev: DmEvidence): Promise<R<boolean>> {
-  const del = await run(sb.from("dm_evidence").delete().eq("id", ev.id), () => true);
+  const del = await run(D.deleteEvidenceRow(ev.id), () => true);
   if (del.ok && ev.file_path) {
     try {
-      await sb.storage.from("dept-evidence").remove([ev.file_path]);
+      await D.removeEvidenceFiles([ev.file_path]);
     } catch {
       /* ignore storage cleanup failure */
     }
