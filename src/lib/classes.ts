@@ -1,9 +1,7 @@
-import { supabase } from "@/integrations/supabase/client";
+import { rpcPeerClassStudents, selectAllTeacherData, selectAllProfiles } from "./data/classes";
 import { listPeerClassStudents, type PeerStudentSource, type Result } from "./admin.functions";
 import { getDB, studentsOf, type Data } from "./store";
 import { classStudents } from "./students";
-
-const sb = supabase as any;
 
 const LABEL: Record<string, string> = {
   students: "students", diary: "diary entries", plans: "plans", units: "units", lessons: "lessons", blended: "blended lesson plans",
@@ -137,7 +135,7 @@ export async function loadPeerClassSources(opts: {
       // Strategy B: Supabase RPC `peer_class_students` (SECURITY DEFINER in PostgreSQL)
       (async () => {
         try {
-          const { data, error } = await sb.rpc("peer_class_students");
+          const { data, error } = await rpcPeerClassStudents();
           if (!error && Array.isArray(data)) {
             for (const row of data) {
               let stu: { name: string; roll: number }[] = Array.isArray(row.students)
@@ -173,8 +171,8 @@ export async function loadPeerClassSources(opts: {
       (async () => {
         try {
           const [tdRes, profRes] = await Promise.all([
-            sb.from("teacher_data").select("teacher_id,content"),
-            sb.from("profiles").select("id,name"),
+            selectAllTeacherData(),
+            selectAllProfiles(),
           ]);
           if (!tdRes.error && Array.isArray(tdRes.data)) {
             const nameMap = new Map<string, string>();
