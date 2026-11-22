@@ -1,6 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
-
-const sb = supabase as any;
+import { selectUpcomingLeaveRows, updateLeaveResponse, upsertLeaveRows, selectOwnLeaveIds, deleteLeaveRows } from "./data/leave";
 
 export type LeaveNotice = {
   id: string;
@@ -21,25 +19,17 @@ export const BS_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Home को लागि: केवल आजको वा भविष्यको विदा */
 export async function loadUpcomingLeaves(today: string): Promise<LeaveNotice[]> {
-  const { data, error } = await sb
-    .from("teacher_leave_notices")
-    .select("*")
-    .gte("leave_to", today)
-    .order("leave_from", { ascending: true })
-    .limit(200);
+  const { data, error } = await selectUpcomingLeaveRows(today);
   if (error) throw error;
   return ((data ?? []) as LeaveNotice[]).filter((n) => n.leave_to >= today);
 }
 
 export async function respondLeave(id: string, userId: string, text: string): Promise<void> {
-  const { error } = await sb
-    .from("teacher_leave_notices")
-    .update({
-      response_text: text.trim(),
-      responded_by: userId,
-      responded_at: new Date().toISOString(),
-    })
-    .eq("id", id);
+  const { error } = await updateLeaveResponse(id, {
+    response_text: text.trim(),
+    responded_by: userId,
+    responded_at: new Date().toISOString(),
+  });
   if (error) throw error;
 }
 
@@ -76,23 +66,18 @@ export async function syncOwnLeaves(params: {
     .filter((r) => BS_DATE_RE.test(r.leave_from) && BS_DATE_RE.test(r.leave_to) && r.leave_to >= today);
 
   if (rows.length) {
-    const { error } = await sb
-      .from("teacher_leave_notices")
-      .upsert(rows, { onConflict: "teacher_user_id,local_leave_id" });
+    const { error } = await upsertLeaveRows(rows);
     if (error) throw error;
   }
 
   const keep = new Set(rows.map((r) => r.local_leave_id));
-  const { data: existing, error: selErr } = await sb
-    .from("teacher_leave_notices")
-    .select("id,local_leave_id")
-    .eq("teacher_user_id", userId);
+  const { data: existing, error: selErr } = await selectOwnLeaveIds(userId);
   if (selErr) throw selErr;
   const stale = ((existing ?? []) as { id: string; local_leave_id: string | null }[])
     .filter((r) => !r.local_leave_id || !keep.has(r.local_leave_id))
     .map((r) => r.id);
   if (stale.length) {
-    const { error } = await sb.from("teacher_leave_notices").delete().in("id", stale);
+    const { error } = await deleteLeaveRows(stale);
     if (error) throw error;
   }
 }
