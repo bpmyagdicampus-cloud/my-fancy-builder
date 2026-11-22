@@ -1,10 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import * as D from "@/lib/data/cloud";
 import { cloudApply, cloudRemove, emptyData, exportProfile, getDB, mutate, replaceData, setAfterMutate, type Profile } from "@/lib/store";
 import { toEmail, type Role } from "@/lib/login";
 
-// The generated Supabase types do not know the new columns yet, so we talk to it untyped.
-const sb = supabase as any;
 
 export type MyProfile = Profile & { username: string | null; avatar_path: string | null; bg: string | null };
 export type SaveState = "idle" | "dirty" | "saving" | "saved" | "error" | "conflict";
@@ -66,8 +64,8 @@ export function initAuth() {
   try { local = localStorage.getItem(LOCAL_KEY) === "1"; } catch { /* ignore */ }
   set({ localMode: local });
   setAfterMutate(schedule);
-  sb.auth.onAuthStateChange((_e: string, session: any) => { setTimeout(() => void handleSession(session?.user ?? null), 0); });
-  sb.auth.getSession().then(({ data }: any) => void handleSession(data?.session?.user ?? null)).catch(() => void handleSession(null));
+  D.onAuthChange((session: any) => { setTimeout(() => void handleSession(session?.user ?? null), 0); });
+  D.getAuthSession().then(({ data }: any) => void handleSession(data?.session?.user ?? null)).catch(() => void handleSession(null));
   window.addEventListener("online", () => {
     if (dirty || state.save === "error") void retryNow();
     else if (offlineMode) void retryLoad();
@@ -101,7 +99,7 @@ async function bootstrap(user: any) {
   let roles: Role[] = [];
   let me: MyProfile | null = null;
   try {
-    const [r, p] = await Promise.all([sb.from("user_roles").select("role").eq("user_id", user.id), sb.from("profiles").select("*").eq("id", user.id).maybeSingle()]);
+    const [r, p] = await Promise.all([D.selectUserRoles(user.id), D.selectProfile(user.id)]);
     if (r.error || p.error) throw new Error(errMsg(r.error || p.error));
     roles = (r.data ?? []).map((x: any) => x.role) as Role[];
     me = p.data ? toMe(p.data) : null;
@@ -133,7 +131,7 @@ async function bootstrap(user: any) {
 /** Reads the list of academic years. If the table does not exist yet, the feature is simply off (nothing breaks). */
 export async function refreshYears() {
   try {
-    const { data, error } = await sb.from("academic_years").select("id,name,is_active").order("created_at");
+    const { data, error } = await D.selectAcademicYears();
     if (error) { set({ yearsReady: false, yearList: [], activeYear: null }); return; }
     const list = (data ?? []) as YearRow[];
     const a = list.find((y) => y.is_active);
@@ -143,19 +141,19 @@ export async function refreshYears() {
 export async function addAcademicYear(name: string): Promise<string | null> {
   const n = name.trim();
   if (!n) return "Enter the year name (for example 2084/85).";
-  const { error } = await sb.from("academic_years").insert({ name: n });
+  const { error } = await D.insertAcademicYear(n);
   if (error) return /duplicate|unique/i.test(error.message) ? "This academic year already exists." : error.message;
   await refreshYears();
   return null;
 }
 export async function setActiveAcademicYear(id: string): Promise<string | null> {
-  const { error } = await sb.rpc("set_active_academic_year", { _id: id });
+  const { error } = await D.rpcSetActiveAcademicYear(id);
   if (error) return error.message;
   await refreshYears();
   return null;
 }
 export async function deleteAcademicYear(id: string): Promise<string | null> {
-  const { error } = await sb.from("academic_years").delete().eq("id", id);
+  const { error } = await D.deleteAcademicYear(id);
   if (error) return error.message;
   await refreshYears();
   return null;
@@ -170,7 +168,7 @@ export async function retryLoad() {
 }
 
 export async function signIn(login: string, password: string): Promise<string | null> {
-  const { error } = await sb.auth.signInWithPassword({ email: toEmail(login), password });
+  const { error } = await D.signInWithPassword(toEmail(login), password);
   if (!error) return null;
   return /invalid login/i.test(error.message) ? "ID वा पासवर्ड मिलेन। / Wrong ID or password." : error.message;
 }
@@ -211,7 +209,7 @@ export async function signOut(): Promise<boolean> {
   for (const cid of cloudIds) { try { localStorage.removeItem(pk(cid)); localStorage.removeItem(ck(cid)); } catch { /* ignore */ } }
   cloudRemove([...cloudIds]); cloudIds.clear(); dirty = false; offlineMode = false; lastUser = null;
   set({ status: "anon", userId: null, email: null, roles: [], me: null, activeId: null, cloudIds: [], save: "idle", saveMsg: "", loadError: "", activeYear: null, yearList: [], yearsReady: false });
-  await sb.auth.signOut();
+  await D.signOut();
   return true;
 }
 
@@ -221,17 +219,17 @@ export function leaveLocalMode() { try { localStorage.removeItem(LOCAL_KEY); } c
 // ---------- loading a diary from the cloud ----------
 async function loadTeacher(id: string) {
   const [p, t] = await Promise.all([
-    sb.from("profiles").select("*").eq("id", id).maybeSingle(),
-    sb.from("teacher_data").select("content,version").eq("teacher_id", id).maybeSingle(),
+    D.selectProfile(id),
+    D.selectTeacherData(id),
   ]);
   if (p.error || t.error) throw new Error(errMsg(p.error || t.error));
   if (!p.data) throw new Error("Profile not found");
   let row: { content: unknown; version: number } | null = t.data;
   if (!row) {
     // First sign-in: create the diary record. Never carry on silently if this fails.
-    const ins = await sb.from("teacher_data").insert({ teacher_id: id });
+    const ins = await D.insertTeacherData(id);
     if (ins.error) {
-      const again = await sb.from("teacher_data").select("content,version").eq("teacher_id", id).maybeSingle();
+      const again = await D.selectTeacherData(id);
       if (again.error || !again.data) throw new Error(`Could not create your diary record: ${errMsg(ins.error)}`);
       row = again.data as { content: unknown; version: number };
     } else row = { content: {}, version: 0 };
@@ -299,7 +297,7 @@ export async function flush(): Promise<boolean> {
     const content = db.data[id] ?? emptyData();
     const prof = db.profiles.find((p) => p.id === id);
     const v = versions[id] ?? 0;
-    const { data, error } = await sb.from("teacher_data").update({ content, version: v + 1, updated_at: new Date().toISOString() }).eq("teacher_id", id).eq("version", v).select("version");
+    const { data, error } = await D.updateTeacherDataIfVersion(id, v, { content, version: v + 1, updated_at: new Date().toISOString() });
     if (error) throw error;
     if (!data || data.length === 0) { dirty = true; set({ save: "conflict", saveMsg: "The cloud copy was changed from another device or browser." }); return false; }
     versions[id] = v + 1;
@@ -307,7 +305,7 @@ export async function flush(): Promise<boolean> {
     writeCache(id, { version: v + 1 });
     if (prof) {
       const f = profFields(prof); const j = JSON.stringify(f);
-      if (j !== lastProf[id]) { const r = await sb.from("profiles").update(f).eq("id", id); if (r.error) throw r.error; lastProf[id] = j; }
+      if (j !== lastProf[id]) { const r = await D.updateProfile(id, f); if (r.error) throw r.error; lastProf[id] = j; }
     }
     if (dirty) timer = setTimeout(() => void flush(), 300);
     else { try { localStorage.removeItem(pk(id)); } catch { /* ignore */ } set({ save: "saved", saveMsg: "" }); }
@@ -330,7 +328,7 @@ export async function retryNow() {
 /** Resolve a save conflict: keep this device's copy (overwrites cloud) or take the cloud copy (this device's copy is downloaded first). */
 export async function resolveConflict(mode: "keep-mine" | "use-cloud") {
   const id = state.activeId; if (!id) return;
-  const t = await sb.from("teacher_data").select("version,content").eq("teacher_id", id).maybeSingle();
+  const t = await D.selectTeacherVersion(id);
   if (t.error) { set({ saveMsg: errMsg(t.error) }); return; }
   if (mode === "keep-mine") {
     versions[id] = t.data?.version ?? 0;
@@ -345,12 +343,12 @@ export async function resolveConflict(mode: "keep-mine" | "use-cloud") {
 
 // ---------- account helpers ----------
 export async function changePassword(pw: string): Promise<string | null> {
-  const { error } = await sb.auth.updateUser({ password: pw });
+  const { error } = await D.updateUserPassword(pw);
   return error ? error.message : null;
 }
 export async function updateMine(patch: Partial<Pick<MyProfile, "avatar_path" | "bg">>): Promise<string | null> {
   if (!state.userId) return "Not signed in";
-  const { error } = await sb.from("profiles").update(patch).eq("id", state.userId);
+  const { error } = await D.updateProfile(state.userId, patch);
   if (error) return error.message;
   if (state.me) set({ me: { ...state.me, ...patch } });
   return null;
@@ -359,11 +357,11 @@ export async function uploadImage(kind: "avatar" | "bg", blob: Blob): Promise<st
   const uid = state.userId; if (!uid) return "Not signed in";
   const old = kind === "avatar" ? state.me?.avatar_path : (state.me?.bg ?? "").startsWith("image:") ? state.me!.bg!.slice(6) : null;
   const path = `${uid}/${kind}-${Date.now()}.jpg`;
-  const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+  const up = await D.uploadAvatar(path, blob);
   if (up.error) return up.error.message;
   const err = await updateMine(kind === "avatar" ? { avatar_path: path } : { bg: `image:${path}` });
   if (err) return err;
-  if (old) void sb.storage.from("avatars").remove([old]);
+  if (old) void D.removeAvatar(old);
   return null;
 }
 
@@ -371,7 +369,7 @@ const urlCache = new Map<string, { url: string; exp: number }>();
 export async function signedUrl(path: string): Promise<string | null> {
   const c = urlCache.get(path);
   if (c && c.exp > Date.now()) return c.url;
-  const { data, error } = await sb.storage.from("avatars").createSignedUrl(path, 3600);
+  const { data, error } = await D.signedAvatarUrl(path);
   if (error || !data?.signedUrl) return null;
   urlCache.set(path, { url: data.signedUrl, exp: Date.now() + 50 * 60 * 1000 });
   return data.signedUrl;
