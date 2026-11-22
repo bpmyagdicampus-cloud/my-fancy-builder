@@ -1,5 +1,11 @@
-import { supabase } from "@/integrations/supabase/client";
 import { getCloudState } from "./cloud";
+import {
+  upsertOwnObservation,
+  updateObservationContent,
+  deleteObservation,
+  upsertLegacyObservations,
+  selectObservationsBy,
+} from "./data/peer-observations";
 
 export type PeerObsCriterion = {
   id: number;
@@ -95,8 +101,8 @@ export async function savePeerObservation(obs: PeerObservation): Promise<void> {
     if (!obs.teacherId || !obs.observerId) throw new Error("सम्बन्धित शिक्षकलाई खाताको सूचीबाट छान्नुहोस्।");
     const content = JSON.parse(JSON.stringify(obs));
     const request = cloud.userId === obs.observerId
-      ? supabase.from("peer_observations").upsert({ id: obs.id, observer_id: obs.observerId, teacher_id: obs.teacherId, content }, { onConflict: "id" })
-      : supabase.from("peer_observations").update({ content }).eq("id", obs.id);
+      ? upsertOwnObservation(obs.id, obs.observerId, obs.teacherId, content)
+      : updateObservationContent(obs.id, content);
     const { error } = await request;
     if (error) throw new Error(error.message);
     window.dispatchEvent(new CustomEvent("shikshak-peer-obs-changed"));
@@ -120,7 +126,7 @@ export async function savePeerObservation(obs: PeerObservation): Promise<void> {
 
 export async function deletePeerObservation(id: string): Promise<void> {
   if (getCloudState().userId) {
-    const { error } = await supabase.from("peer_observations").delete().eq("id", id);
+    const { error } = await deleteObservation(id);
     if (error) throw new Error(error.message);
     // Intentional deletion also retires its legacy copy to avoid re-publishing it.
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loadAllPeerObservations().filter((o) => o.id !== id)));
@@ -167,11 +173,11 @@ async function sharedObservations(column: "observer_id" | "teacher_id", id: stri
   if (column === "observer_id" && userId === id) {
     const legacy = loadAllPeerObservations().filter((o) => o.observerId === id && !!o.teacherId);
     if (legacy.length) {
-      const { error } = await supabase.from("peer_observations").upsert(legacy.map((o) => ({ id: o.id, observer_id: id, teacher_id: o.teacherId || "", content: JSON.parse(JSON.stringify(o)) })), { onConflict: "id", ignoreDuplicates: true });
+      const { error } = await upsertLegacyObservations(legacy.map((o) => ({ id: o.id, observer_id: id, teacher_id: o.teacherId || "", content: JSON.parse(JSON.stringify(o)) })));
       if (error) throw new Error(error.message);
     }
   }
-  const { data, error } = await supabase.from("peer_observations").select("content").eq(column, id).order("created_at", { ascending: false });
+  const { data, error } = await selectObservationsBy(column, id);
   if (error) throw new Error(error.message);
   const shared = (data ?? []).map((r) => r.content as unknown as PeerObservation);
   // Name fallback applies only to legacy rows lacking an ID; never match a different account by name.
