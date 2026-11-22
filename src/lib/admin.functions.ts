@@ -188,11 +188,11 @@ export const setupListTeachers = createServerFn({ method: "POST" })
       const uid = String(ctx.context.userId);
       const sb = await adminClient();
       const [rolesRes, profRes, headsRes, deptsRes, tdRes] = await Promise.all([
-        sb.from("user_roles").select("user_id,role"),
-        sb.from("profiles").select("id,name,designation,dept,campus,address,hod,chief").order("name"),
-        sb.from("department_heads").select("user_id,department_id"),
-        sb.from("departments").select("id,name"),
-        sb.from("teacher_data").select("teacher_id,content"),
+        D.selectAllUserRoles(sb),
+        D.selectProfileBasicsByName(sb),
+        D.selectDepartmentHeadRows(sb),
+        D.selectDepartmentNames(sb),
+        D.selectAllTeacherContent(sb),
       ]);
       if (profRes.error) throw new Error(profRes.error.message);
       const allRoles = (rolesRes.data ?? []) as { user_id: string; role: string }[];
@@ -269,11 +269,11 @@ export const setupUpdateTeacher = createServerFn({ method: "POST" })
 
       const sb = await adminClient();
       const [rolesRes, headsRes, deptsRes, targetProfRes, tdRes] = await Promise.all([
-        sb.from("user_roles").select("role").eq("user_id", uid),
-        sb.from("department_heads").select("user_id,department_id"),
-        sb.from("departments").select("id,name"),
-        sb.from("profiles").select("id,dept").eq("id", targetId).maybeSingle(),
-        sb.from("teacher_data").select("content").eq("teacher_id", targetId).maybeSingle(),
+        D.selectUserRoleRows(sb, uid),
+        D.selectDepartmentHeadRows(sb),
+        D.selectDepartmentNames(sb),
+        D.selectProfileDept(sb, targetId),
+        D.selectTeacherContent(sb, targetId),
       ]);
 
       const isAdmin = (rolesRes.data ?? []).some((r: any) => r.role === "admin");
@@ -309,7 +309,7 @@ export const setupUpdateTeacher = createServerFn({ method: "POST" })
         hod: clean(data.hod, 120),
         chief: clean(data.chief, 120),
       };
-      const { error } = await sb.from("profiles").update(patch).eq("id", targetId);
+      const { error } = await D.updateProfileRow(sb, targetId, patch);
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) {
@@ -330,8 +330,8 @@ export const listPeerClassStudents = createServerFn({ method: "POST" })
 
       const sb = await adminClient();
       const [tdRes, profRes] = await Promise.all([
-        sb.from("teacher_data").select("teacher_id,content"),
-        sb.from("profiles").select("id,name"),
+        D.selectAllTeacherContent(sb),
+        D.selectAllProfileNames(sb),
       ]);
       if (tdRes.error) throw new Error(tdRes.error.message);
       const nameMap = new Map<string, string>();

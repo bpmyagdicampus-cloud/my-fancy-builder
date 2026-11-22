@@ -23,3 +23,13 @@ export const createAuthUser = (c: any, args: Record<string, any>) => c.auth.admi
 export const deleteAuthUser = (c: any, id: string) => c.auth.admin.deleteUser(id);
 export const setAuthUserPassword = (c: any, id: string, password: string) => c.auth.admin.updateUserById(id, { password });
 export const setAuthUserBan = (c: any, id: string, banDuration: string) => c.auth.admin.updateUserById(id, { ban_duration: banDuration });
+
+// ---- teacher setup and peer-class lookups (all receive the client they must use) ----
+export const selectProfileBasicsByName = (c: any) =>
+  c.from("profiles").select("id,name,designation,dept,campus,address,hod,chief").order("name");
+export const selectDepartmentHeadRows = (c: any) => c.from("department_heads").select("user_id,department_id");
+export const selectDepartmentNames = (c: any) => c.from("departments").select("id,name");
+export const selectAllTeacherContent = (c: any) => c.from("teacher_data").select("teacher_id,content");
+export const selectProfileDept = (c: any, id: string) => c.from("profiles").select("id,dept").eq("id", id).maybeSingle();
+export const selectTeacherContent = (c: any, id: string) => c.from("teacher_data").select("content").eq("teacher_id", id).maybeSingle();
+export const selectAllProfileNames = (c: any) => c.from("profiles").select("id,name");
