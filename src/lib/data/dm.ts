@@ -102,3 +102,27 @@ export const updateAnnualEvent = (id: string, payload: Record<string, any>) =>
 export const insertAnnualEvent = (payload: Record<string, any>) =>
   sb.from("campus_annual_calendar").insert(payload).select("*").single();
 export const deleteAnnualEvent = (id: string) => sb.from("campus_annual_calendar").delete().eq("id", id);
+
+// ---- class-wise academic calendars ----
+/** Finds one calendar. A null deptId means "do not filter by department" (used when the id is not a UUID). */
+export const findClassCalendar = (deptId: string | null, year: string, classId: string) => {
+  let q = sb.from("dm_academic_calendars").select("*");
+  if (deptId) q = q.eq("department_id", deptId);
+  if (year) q = q.eq("academic_year", year);
+  if (classId) q = q.eq("class_id", classId);
+  return q.maybeSingle();
+};
+/** Lists calendars, ordered by class name. A null deptId means "do not filter by department". */
+export const listClassCalendars = (deptId: string | null, year: string) => {
+  let q = sb.from("dm_academic_calendars").select("*");
+  if (deptId) q = q.eq("department_id", deptId);
+  if (year) q = q.eq("academic_year", year);
+  return q.order("class_name");
+};
+export const updateClassCalendar = (id: string, payload: Record<string, any>) =>
+  sb.from("dm_academic_calendars").update(payload).eq("id", id).select("*").single();
+export const insertClassCalendar = (payload: Record<string, any>) =>
+  sb.from("dm_academic_calendars").insert(payload).select("*").single();
+export const patchClassCalendar = (id: string, patch: Record<string, any>) =>
+  sb.from("dm_academic_calendars").update(patch).eq("id", id);
+export const deleteClassCalendarRow = (id: string) => sb.from("dm_academic_calendars").delete().eq("id", id);

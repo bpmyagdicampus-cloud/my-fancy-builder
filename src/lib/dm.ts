@@ -1,4 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
 import { friendly, type R } from "@/lib/sqc-data";
 import { isHomeRequest, PENDING_REQUEST_STATUSES, type Report } from "@/lib/sqc";
 import * as D from "@/lib/data/dm";
@@ -6,7 +5,6 @@ import * as D from "@/lib/data/dm";
 // Department Management (docs/phase6/40_dept_mgmt.sql & 41_dept_evidence_storage.sql).
 // Every call runs WITH the signed-in user's login, so the database's row-level security
 // decides who may read or change what — not this code.
-const sb = supabase as any;
 
 export type ActStatus = "planned" | "in_progress" | "completed" | "delayed" | "cancelled";
 export const ACT_STATUS: { k: ActStatus; en: string; ne: string }[] = [
@@ -1088,11 +1086,7 @@ export function normalizeCalendarRecord(d: any): ClassAcademicCalendar {
 export async function loadClassCalendar(deptId: string, year: string, classId: string): Promise<R<ClassAcademicCalendar | null>> {
   try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deptId);
-    let q = sb.from("dm_academic_calendars").select("*");
-    if (isUuid) q = q.eq("department_id", deptId);
-    if (year) q = q.eq("academic_year", year);
-    if (classId) q = q.eq("class_id", classId);
-    const { data, error } = await q.maybeSingle();
+    const { data, error } = await D.findClassCalendar(isUuid ? deptId : null, year, classId);
     if (error) {
       // Table doesn't exist yet or query failed - return null gracefully
       return { ok: true, data: null };
@@ -1106,10 +1100,7 @@ export async function loadClassCalendar(deptId: string, year: string, classId: s
 export async function loadAllClassCalendars(deptId: string, year: string): Promise<ClassAcademicCalendar[]> {
   try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deptId);
-    let q = sb.from("dm_academic_calendars").select("*");
-    if (isUuid) q = q.eq("department_id", deptId);
-    if (year) q = q.eq("academic_year", year);
-    const { data, error } = await q.order("class_name");
+    const { data, error } = await D.listClassCalendars(isUuid ? deptId : null, year);
     if (!error && Array.isArray(data)) {
       return data.map(normalizeCalendarRecord);
     }
@@ -1138,11 +1129,11 @@ export async function saveClassCalendar(cal: Omit<ClassAcademicCalendar, "id"> &
 
   return cal.id
     ? run(
-        sb.from("dm_academic_calendars").update(payload).eq("id", cal.id).select("*").single(),
+        D.updateClassCalendar(cal.id, payload),
         (d) => normalizeCalendarRecord(d)
       )
     : run(
-        sb.from("dm_academic_calendars").insert(payload).select("*").single(),
+        D.insertClassCalendar(payload),
         (d) => normalizeCalendarRecord(d)
       );
 }
@@ -1162,9 +1153,9 @@ export async function setClassCalendarStatus(
     patch.approved_at = new Date().toISOString();
     if (approved_name) patch.approved_name = approved_name;
   }
-  return run(sb.from("dm_academic_calendars").update(patch).eq("id", id), () => true);
+  return run(D.patchClassCalendar(id, patch), () => true);
 }
 
 export async function deleteClassCalendar(id: string): Promise<R<boolean>> {
-  return run(sb.from("dm_academic_calendars").delete().eq("id", id), () => true);
+  return run(D.deleteClassCalendarRow(id), () => true);
 }
