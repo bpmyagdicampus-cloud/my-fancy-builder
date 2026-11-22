@@ -1,9 +1,8 @@
-import { supabase } from "@/integrations/supabase/client";
 import type { Action, Period, Report, ReportDraft, SqcClass, Status } from "@/lib/sqc";
+import * as D from "@/lib/data/sqc";
 
 // All SQC reads/writes go straight to Supabase WITH the signed-in user's login, so the database's row-level
 // security (docs/phase4/20_sqc.sql) decides what each person may see or change — not this code.
-const sb = supabase as any;
 
 export type R<T> = { ok: true; data: T } | { ok: false; error: string };
 export type Membership = { user_id: string; class_id: string; is_rep: boolean };
@@ -24,15 +23,15 @@ async function run<T>(p: PromiseLike<{ data: any; error: any }>, pick: (d: any) 
   catch (e) { return { ok: false, error: `No connection (${e instanceof Error ? e.message : e}).` }; }
 }
 
-export const loadMemberships = (userId: string) => run<Membership[]>(sb.from("sqc_members").select("user_id,class_id,is_rep").eq("user_id", userId), (d) => d ?? []);
-export const loadAllMembers = () => run<Membership[]>(sb.from("sqc_members").select("user_id,class_id,is_rep"), (d) => d ?? []);
-export const loadClasses = () => run<SqcClass[]>(sb.from("sqc_classes").select("id,name,section").order("name"), (d) => d ?? []);
+export const loadMemberships = (userId: string) => run<Membership[]>(D.selectMembershipsFor(userId), (d) => d ?? []);
+export const loadAllMembers = () => run<Membership[]>(D.selectAllMemberships(), (d) => d ?? []);
+export const loadClasses = () => run<SqcClass[]>(D.selectSqcClasses(), (d) => d ?? []);
 /** Subjects (and who teaches them) of the classes the user may report on; empty if SQL step 34 has not been run. */
-export const loadSubjects = () => run<ClassTeaching[]>(sb.rpc("sqc_class_subjects"), (d) => d ?? []);
-export const loadPeriods = () => run<Period[]>(sb.from("sqc_periods").select("period_no,start_time,end_time").order("period_no"), (d) => d ?? []);
-export const loadTeachers = () => run<Teacher[]>(sb.rpc("sqc_teacher_list"), (d) => d ?? []);
-export const loadReports = () => run<Report[]>(sb.from("sqc_reports").select("*").order("report_date", { ascending: false }).limit(1000), (d) => d ?? []);
-export const loadActions = () => run<Action[]>(sb.from("sqc_actions").select("*").order("created_at", { ascending: true }).limit(2000), (d) => d ?? []);
+export const loadSubjects = () => run<ClassTeaching[]>(D.rpcSqcClassSubjects(), (d) => d ?? []);
+export const loadPeriods = () => run<Period[]>(D.selectSqcPeriods(), (d) => d ?? []);
+export const loadTeachers = () => run<Teacher[]>(D.rpcSqcTeacherList(), (d) => d ?? []);
+export const loadReports = () => run<Report[]>(D.selectSqcReports(), (d) => d ?? []);
+export const loadActions = () => run<Action[]>(D.selectSqcActions(), (d) => d ?? []);
 
 const FIELDS = ["class_id", "report_date", "period_no", "teacher_id", "teacher_name", "subject", "held", "arrival_time", "departure_time", "not_held_reason", "present_count", "total_count", "issues", "facilities", "requests", "suggestions"] as const;
 export function reportPayload(d: ReportDraft) {
@@ -55,20 +54,20 @@ export function reportPayload(d: ReportDraft) {
 export async function saveReport(d: ReportDraft & { id?: string }): Promise<R<Report>> {
   const body = reportPayload(d);
   return d.id
-    ? run<Report>(sb.from("sqc_reports").update(body).eq("id", d.id).select("*").maybeSingle(), (x) => x)
-    : run<Report>(sb.from("sqc_reports").insert(body).select("*").maybeSingle(), (x) => x);
+    ? run<Report>(D.updateSqcReport(d.id, body), (x) => x)
+    : run<Report>(D.insertSqcReport(body), (x) => x);
 }
-export const deleteReport = (id: string) => run<null>(sb.from("sqc_reports").delete().eq("id", id), () => null);
+export const deleteReport = (id: string) => run<null>(D.deleteSqcReport(id), () => null);
 export const addAction = (a: { report_id: string; response: string; responsible: string; action_taken: string; resolved_on: string | null; status: Status }) =>
-  run<null>(sb.from("sqc_actions").insert(a), () => null);
+  run<null>(D.insertSqcAction(a), () => null);
 
 // ----- administrator: classes, members, periods -----
 /** Brings the classes created in Setup into SQC (and links older SQC classes to them). Nothing is deleted. */
-export const syncClasses = () => run<number>(sb.rpc("sqc_sync_classes"), (d) => (typeof d === "number" ? d : 0));
+export const syncClasses = () => run<number>(D.rpcSqcSyncClasses(), (d) => (typeof d === "number" ? d : 0));
 export const saveClass = (c: { id?: string; name: string; section: string }) =>
-  run<null>(c.id ? sb.from("sqc_classes").update({ name: c.name.trim(), section: c.section.trim() }).eq("id", c.id) : sb.from("sqc_classes").insert({ name: c.name.trim(), section: c.section.trim() }), () => null);
-export const deleteClass = (id: string) => run<null>(sb.from("sqc_classes").delete().eq("id", id), () => null);
-export const setMember = (m: Membership) => run<null>(sb.from("sqc_members").upsert(m, { onConflict: "user_id,class_id" }), () => null);
-export const removeMember = (userId: string, classId: string) => run<null>(sb.from("sqc_members").delete().eq("user_id", userId).eq("class_id", classId), () => null);
-export const savePeriod = (p: Period) => run<null>(sb.from("sqc_periods").upsert({ period_no: p.period_no, start_time: p.start_time, end_time: p.end_time }, { onConflict: "period_no" }), () => null);
-export const deletePeriod = (n: number) => run<null>(sb.from("sqc_periods").delete().eq("period_no", n), () => null);
+  run<null>(c.id ? D.updateSqcClass(c.id, { name: c.name.trim(), section: c.section.trim() }) : D.insertSqcClass({ name: c.name.trim(), section: c.section.trim() }), () => null);
+export const deleteClass = (id: string) => run<null>(D.deleteSqcClass(id), () => null);
+export const setMember = (m: Membership) => run<null>(D.upsertSqcMember(m), () => null);
+export const removeMember = (userId: string, classId: string) => run<null>(D.deleteSqcMember(userId, classId), () => null);
+export const savePeriod = (p: Period) => run<null>(D.upsertSqcPeriod({ period_no: p.period_no, start_time: p.start_time, end_time: p.end_time }), () => null);
+export const deletePeriod = (n: number) => run<null>(D.deleteSqcPeriod(n), () => null);
