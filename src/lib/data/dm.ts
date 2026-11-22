@@ -68,3 +68,37 @@ export const insertEvidence = (row: Record<string, any>) => sb.from("dm_evidence
 export const removeEvidenceFiles = (paths: string[]) => sb.storage.from("dept-evidence").remove(paths);
 export const signedEvidenceUrl = (filePath: string) => sb.storage.from("dept-evidence").createSignedUrl(filePath, 3600);
 export const deleteEvidenceRow = (id: string) => sb.from("dm_evidence").delete().eq("id", id);
+
+// ---- Home action summary ----
+export const selectSubmittedPlans = () => sb.from("dm_plans").select("id").eq("status", "submitted");
+export const selectSubmittedBudgetLines = () => sb.from("dm_budget_lines").select("id").eq("status", "submitted");
+export const selectPendingRevisionIds = () => sb.from("dm_budget_revisions").select("id").eq("status", "pending");
+export const selectDraftPlans = (deptIds: string[]) => sb.from("dm_plans").select("id").in("department_id", deptIds).eq("status", "draft");
+export const selectDraftBudgetLines = (deptIds: string[]) =>
+  sb.from("dm_budget_lines").select("id").in("department_id", deptIds).eq("status", "draft");
+/** teacherId null means "all requests" (administration); otherwise only that teacher's own. RLS still applies. */
+export const selectPendingSqcRequests = (teacherId: string | null, statuses: string[]) => {
+  const query = sb.from("sqc_reports").select("id,status,submit_for_request")
+    .eq("submit_for_request", true).in("status", statuses);
+  return teacherId ? query.eq("teacher_id", teacherId) : query;
+};
+export const selectMyActiveActivities = (userId: string) =>
+  sb.from("dm_activities").select("id,status").eq("responsible_user_id", userId).in("status", ["planned", "in_progress", "delayed"]);
+
+// ---- campus calendar: event types ----
+export const selectCalTypes = () => sb.from("campus_cal_types").select("*").order("name");
+export const insertCalType = (row: Record<string, any>) => sb.from("campus_cal_types").insert(row).select("*").single();
+export const deleteCalType = (id: string) => sb.from("campus_cal_types").delete().eq("id", id);
+
+// ---- campus calendar: annual events ----
+export const rpcCampusAnnualEvents = () => sb.rpc("get_campus_annual_calendar");
+export const selectCampusAnnualEvents = () => sb.from("campus_annual_calendar").select("*").order("from_date", { ascending: true });
+export const selectAdminRoleRows = () => sb.from("user_roles").select("user_id").eq("role", "admin");
+export const selectTeacherContents = (teacherIds: string[]) => sb.from("teacher_data").select("content").in("teacher_id", teacherIds);
+export const selectExistingAnnualEvent = (title: string, fromDate: string) =>
+  sb.from("campus_annual_calendar").select("id").ilike("title", title).eq("from_date", fromDate).maybeSingle();
+export const updateAnnualEvent = (id: string, payload: Record<string, any>) =>
+  sb.from("campus_annual_calendar").update(payload).eq("id", id).select("*").single();
+export const insertAnnualEvent = (payload: Record<string, any>) =>
+  sb.from("campus_annual_calendar").insert(payload).select("*").single();
+export const deleteAnnualEvent = (id: string) => sb.from("campus_annual_calendar").delete().eq("id", id);

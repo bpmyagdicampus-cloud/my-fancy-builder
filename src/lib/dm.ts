@@ -680,9 +680,9 @@ export async function loadActionSummary(userId: string, isAdmin: boolean, headDe
       tasks.push(
         (async () => {
           const [pl, bl, rv] = await Promise.all([
-            sb.from("dm_plans").select("id").eq("status", "submitted"),
-            sb.from("dm_budget_lines").select("id").eq("status", "submitted"),
-            sb.from("dm_budget_revisions").select("id").eq("status", "pending"),
+            D.selectSubmittedPlans(),
+            D.selectSubmittedBudgetLines(),
+            D.selectPendingRevisionIds(),
           ]);
           if (!pl.error && pl.data) out.submittedPlans = pl.data.length;
           if (!bl.error && bl.data) out.pendingBudgetLines = bl.data.length;
@@ -693,8 +693,8 @@ export async function loadActionSummary(userId: string, isAdmin: boolean, headDe
       tasks.push(
         (async () => {
           const [pl, bl] = await Promise.all([
-            sb.from("dm_plans").select("id").in("department_id", headDeptIds).eq("status", "draft"),
-            sb.from("dm_budget_lines").select("id").in("department_id", headDeptIds).eq("status", "draft"),
+            D.selectDraftPlans(headDeptIds),
+            D.selectDraftBudgetLines(headDeptIds),
           ]);
           if (!pl.error && pl.data) out.submittedPlans = pl.data.length;
           if (!bl.error && bl.data) out.pendingBudgetLines = bl.data.length;
@@ -702,20 +702,13 @@ export async function loadActionSummary(userId: string, isAdmin: boolean, headDe
       );
     }
     tasks.push((async () => {
-      let query = sb.from("sqc_reports").select("id,status,submit_for_request")
-        .eq("submit_for_request", true).in("status", [...PENDING_REQUEST_STATUSES]);
       // RLS still governs all reads; Home highlights only the teacher concerned or administration.
-      if (!isAdmin) query = query.eq("teacher_id", userId);
-      const sq = await query;
+      const sq = await D.selectPendingSqcRequests(isAdmin ? null : userId, [...PENDING_REQUEST_STATUSES]);
       if (!sq.error && sq.data) out.pendingSqcReports = (sq.data as Report[]).filter(isHomeRequest).length;
     })());
     tasks.push(
       (async () => {
-        const ac = await sb
-          .from("dm_activities")
-          .select("id,status")
-          .eq("responsible_user_id", userId)
-          .in("status", ["planned", "in_progress", "delayed"]);
+        const ac = await D.selectMyActiveActivities(userId);
         if (!ac.error && ac.data) out.myAssignedActivities = ac.data.length;
       })()
     );
@@ -756,7 +749,7 @@ export const DEFAULT_CAL_TYPES_LIST: { name: string; color: string; is_holiday: 
 
 export async function loadCalTypes(): Promise<CampusCalType[]> {
   try {
-    const { data, error } = await sb.from("campus_cal_types").select("*").order("name");
+    const { data, error } = await D.selectCalTypes();
     if (!error && Array.isArray(data) && data.length > 0) {
       return data as CampusCalType[];
     }
@@ -770,13 +763,13 @@ export async function addCalType(name: string, color = "blue", is_holiday = fals
   const n = name.trim();
   if (!n) return { ok: false, error: "Type name is required." };
   return run(
-    sb.from("campus_cal_types").insert({ name: n, color, is_holiday }).select("*").single(),
+    D.insertCalType({ name: n, color, is_holiday }),
     (d) => d as CampusCalType
   );
 }
 
 export async function deleteCalType(id: string): Promise<R<boolean>> {
-  return run(sb.from("campus_cal_types").delete().eq("id", id), () => true);
+  return run(D.deleteCalType(id), () => true);
 }
 
 export type CampusAnnualEvent = {
@@ -811,7 +804,7 @@ export async function loadCampusAnnualEvents(): Promise<CampusAnnualEvent[]> {
 
   // Strategy 1: Universal RPC get_campus_annual_calendar (SECURITY DEFINER, bypasses RLS)
   try {
-    const { data, error } = await sb.rpc("get_campus_annual_calendar");
+    const { data, error } = await D.rpcCampusAnnualEvents();
     if (!error && Array.isArray(data) && data.length > 0) {
       raw = data.map((c: any) => ({
         id: String(c.id || `cal-${Math.random()}`),
@@ -829,7 +822,7 @@ export async function loadCampusAnnualEvents(): Promise<CampusAnnualEvent[]> {
 
   // Strategy 2: Direct select from campus_annual_calendar table
   try {
-    const { data, error } = await sb.from("campus_annual_calendar").select("*").order("from_date", { ascending: true });
+    const { data, error } = await D.selectCampusAnnualEvents();
     if (!error && Array.isArray(data) && data.length > 0) {
       return deduplicateAnnualEvents(data as CampusAnnualEvent[]);
     }
@@ -839,10 +832,10 @@ export async function loadCampusAnnualEvents(): Promise<CampusAnnualEvent[]> {
 
   // Strategy 3: Check admin's teacher_data in cloud
   try {
-    const { data: adminRows } = await sb.from("user_roles").select("user_id").eq("role", "admin");
+    const { data: adminRows } = await D.selectAdminRoleRows();
     if (Array.isArray(adminRows) && adminRows.length > 0) {
       const adminIds = adminRows.map((r: any) => r.user_id);
-      const { data: td } = await sb.from("teacher_data").select("content").in("teacher_id", adminIds);
+      const { data: td } = await D.selectTeacherContents(adminIds);
       if (Array.isArray(td)) {
         for (const row of td) {
           const cal = row?.content?.cal;
@@ -905,12 +898,7 @@ export async function saveCampusAnnualEvent(ev: Omit<CampusAnnualEvent, "id"> & 
   let targetId = ev.id;
   if (!targetId) {
     try {
-      const { data: existing } = await sb
-        .from("campus_annual_calendar")
-        .select("id")
-        .ilike("title", payload.title)
-        .eq("from_date", payload.from_date)
-        .maybeSingle();
+      const { data: existing } = await D.selectExistingAnnualEvent(payload.title, payload.from_date);
       if (existing?.id) {
         targetId = existing.id;
       }
@@ -920,12 +908,12 @@ export async function saveCampusAnnualEvent(ev: Omit<CampusAnnualEvent, "id"> & 
   }
 
   return targetId
-    ? run(sb.from("campus_annual_calendar").update(payload).eq("id", targetId).select("*").single(), (d) => d as CampusAnnualEvent)
-    : run(sb.from("campus_annual_calendar").insert(payload).select("*").single(), (d) => d as CampusAnnualEvent);
+    ? run(D.updateAnnualEvent(targetId, payload), (d) => d as CampusAnnualEvent)
+    : run(D.insertAnnualEvent(payload), (d) => d as CampusAnnualEvent);
 }
 
 export async function deleteCampusAnnualEvent(id: string): Promise<R<boolean>> {
-  return run(sb.from("campus_annual_calendar").delete().eq("id", id), () => true);
+  return run(D.deleteAnnualEvent(id), () => true);
 }
 
 // -------------------------------------------------------------
