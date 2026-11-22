@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOGIN_DOMAIN, MIN_PASSWORD, ROLES, toEmail, validLogin } from "@/lib/login";
+import * as D from "@/lib/data/admin";
 
 // Every function runs on the server and first checks the caller's role/permissions.
 // The service-role key never reaches the browser.
@@ -29,7 +30,7 @@ export type Result<T = unknown> = Done<T> | Fail;
 const fail = (e: unknown): Fail => ({ ok: false, error: e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e) });
 
 async function assertAdmin(context: any) {
-  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+  const { data, error } = await D.selectUserRoleRows(context.supabase, context.userId);
   if (error) throw new Error(`Could not check your role: ${error.message}`);
   if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Forbidden: administrators only.");
 }
@@ -44,11 +45,11 @@ const rolesFor = (role: string) => (role === "admin" ? ["admin", "teacher"] : [r
 /** Gives the user exactly these roles. New roles are added FIRST, then the others are removed, so a failure can never leave a user without a role. */
 async function setRolesExact(sb: any, userId: string, role: string) {
   const want = rolesFor(role);
-  const ins = await sb.from("user_roles").upsert(want.map((r) => ({ user_id: userId, role: r })), { onConflict: "user_id,role", ignoreDuplicates: true });
+  const ins = await D.upsertUserRoles(sb, want.map((r) => ({ user_id: userId, role: r })));
   if (ins.error) throw new Error(`${ins.error.message}${/enum|invalid input value/i.test(ins.error.message) ? " (Did you run SQL step 01 that adds the student role?)" : ""}`);
-  const del = await sb.from("user_roles").delete().eq("user_id", userId).not("role", "in", `(${want.join(",")})`);
+  const del = await D.deleteOtherUserRoles(sb, userId, want);
   if (del.error) throw new Error(del.error.message);
-  if (role !== "student") await sb.from("teacher_data").upsert({ teacher_id: userId }, { onConflict: "teacher_id", ignoreDuplicates: true });
+  if (role !== "student") await D.upsertTeacherDataRow(sb, userId);
 }
 
 export const adminListUsers = createServerFn({ method: "POST" })
@@ -57,9 +58,9 @@ export const adminListUsers = createServerFn({ method: "POST" })
     try {
       await assertAdmin(ctx.context);
       const sb = await adminClient();
-      const { data: lu, error } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const { data: lu, error } = await D.listAuthUsers(sb);
       if (error) throw new Error(error.message);
-      const [p, r] = await Promise.all([sb.from("profiles").select("id,name,designation,dept,campus,address,hod,chief"), sb.from("user_roles").select("user_id,role")]);
+      const [p, r] = await Promise.all([D.selectProfileBasics(sb), D.selectAllUserRoles(sb)]);
       if (p.error) throw new Error(p.error.message);
       const now = Date.now();
       const users: AdminUser[] = (lu.users as any[]).map((u) => {
@@ -93,7 +94,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       if (!name) throw new Error("Name is required.");
       checkRole(data.role); checkPw(data.password);
       sb = await adminClient();
-      const { data: created, error } = await sb.auth.admin.createUser({
+      const { data: created, error } = await D.createAuthUser(sb, {
         email: toEmail(login), password: data.password, email_confirm: true,
         user_metadata: { name }, app_metadata: { provisioned: true, role: data.role, username: login },
       });
@@ -103,17 +104,17 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         throw new Error(error.message);
       }
       createdId = created.user.id as string;
-      const up = await sb.from("profiles").upsert({ id: createdId, name, username: login, designation: String(data.designation ?? "").trim(), dept: String(data.dept ?? "").trim() }, { onConflict: "id" });
+      const up = await D.upsertProfileRow(sb, { id: createdId, name, username: login, designation: String(data.designation ?? "").trim(), dept: String(data.dept ?? "").trim() });
       if (up.error) throw new Error(`profile: ${up.error.message}`);
       await setRolesExact(sb, createdId, data.role);
       if (data.role === "student" && data.classId) {
         // optional: put the student straight into an SQC class (needs docs/phase4/20_sqc.sql)
-        const m = await sb.from("sqc_members").upsert({ user_id: createdId, class_id: String(data.classId), is_rep: !!data.isRep }, { onConflict: "user_id,class_id" });
+        const m = await D.upsertSqcMemberRow(sb, { user_id: createdId, class_id: String(data.classId), is_rep: !!data.isRep });
         if (m.error) throw new Error(`class assignment: ${m.error.message}`);
       }
       return { ok: true, id: createdId, login };
     } catch (e) {
-      if (createdId && sb) { try { await sb.auth.admin.deleteUser(createdId); } catch { /* ignore */ } } // no half-made account is left behind
+      if (createdId && sb) { try { await D.deleteAuthUser(sb, createdId); } catch { /* ignore */ } } // no half-made account is left behind
       return fail(e);
     }
   });
@@ -125,7 +126,7 @@ export const adminResetPassword = createServerFn({ method: "POST" })
       await assertAdmin(ctx.context);
       const data = ctx.data ?? {};
       checkPw(data.password);
-      const { error } = await (await adminClient()).auth.admin.updateUserById(String(data.id), { password: data.password });
+      const { error } = await D.setAuthUserPassword(await adminClient(), String(data.id), data.password);
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) { return fail(e); }
@@ -142,7 +143,7 @@ export const adminUpdateProfile = createServerFn({ method: "POST" })
       const name = clean(data.name, 120);
       if (!name) throw new Error("Name is required.");
       const patch = { name, designation: clean(data.designation, 120), dept: clean(data.dept, 120), campus: clean(data.campus, 200), address: clean(data.address, 200), hod: clean(data.hod, 120), chief: clean(data.chief, 120) };
-      const { error } = await (await adminClient()).from("profiles").update(patch).eq("id", String(data.id));
+      const { error } = await D.updateProfileRow(await adminClient(), String(data.id), patch);
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) { return fail(e); }
@@ -155,7 +156,7 @@ export const adminSetDisabled = createServerFn({ method: "POST" })
       await assertAdmin(ctx.context);
       const data = ctx.data ?? {};
       if (data.id === ctx.context.userId) throw new Error("You cannot disable your own account.");
-      const { error } = await (await adminClient()).auth.admin.updateUserById(String(data.id), { ban_duration: data.disabled ? "876000h" : "none" });
+      const { error } = await D.setAuthUserBan(await adminClient(), String(data.id), data.disabled ? "876000h" : "none");
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) { return fail(e); }
