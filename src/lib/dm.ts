@@ -544,15 +544,13 @@ const normExp = (r: any): DmExpense => ({
 
 export const loadBudgetLines = (dept: string) =>
   run(
-    sb.from("dm_budget_lines").select("*").eq("department_id", dept).order("created_at", { ascending: false }),
+    D.selectBudgetLines(dept),
     (d) => (d ?? []).map(normLine) as DmBudgetLine[]
   );
 
 export const createBudgetLine = (dept: string, f: BudgetLineForm) =>
   run(
-    sb
-      .from("dm_budget_lines")
-      .insert({
+    D.insertBudgetLine({
         department_id: dept,
         plan_id: f.plan_id || null,
         activity_id: f.activity_id || null,
@@ -561,17 +559,13 @@ export const createBudgetLine = (dept: string, f: BudgetLineForm) =>
         ...(f.approved !== undefined ? { approved: Math.max(0, Number(f.approved) || 0) } : {}),
         ...(f.status ? { status: f.status } : {}),
         comment: f.comment ?? "",
-      })
-      .select("id")
-      .single(),
+      }),
     (d) => d?.id as string
   );
 
 export const updateBudgetLine = (id: string, f: BudgetLineForm) =>
   run(
-    sb
-      .from("dm_budget_lines")
-      .update({
+    D.updateBudgetLineRow(id, {
         plan_id: f.plan_id || null,
         activity_id: f.activity_id || null,
         title: f.title.trim(),
@@ -579,8 +573,7 @@ export const updateBudgetLine = (id: string, f: BudgetLineForm) =>
         ...(f.approved !== undefined ? { approved: Math.max(0, Number(f.approved) || 0) } : {}),
         ...(f.status ? { status: f.status } : {}),
         ...(f.comment !== undefined ? { comment: f.comment } : {}),
-      })
-      .eq("id", id),
+      }),
     () => true
   );
 
@@ -590,31 +583,28 @@ export const setBudgetLineStatus = (
   opts?: { approved?: number; comment?: string }
 ) =>
   run(
-    sb
-      .from("dm_budget_lines")
-      .update({
+    D.updateBudgetLineRow(id, {
         status,
         ...(opts?.approved !== undefined ? { approved: Math.max(0, Number(opts.approved) || 0) } : {}),
         ...(opts?.comment !== undefined ? { comment: opts.comment } : {}),
-      })
-      .eq("id", id),
+      }),
     () => true
   );
 
 export const deleteBudgetLine = (id: string) =>
-  run(sb.from("dm_budget_lines").delete().eq("id", id), () => true);
+  run(D.deleteBudgetLineRow(id), () => true);
 
 export async function loadBudgetRevisions(lineIds: string[]): Promise<R<DmBudgetRevision[]>> {
   if (!lineIds.length) return { ok: true, data: [] };
   return run(
-    sb.from("dm_budget_revisions").select("*").in("line_id", lineIds).order("requested_at", { ascending: false }),
+    D.selectBudgetRevisions(lineIds),
     (d) => (d ?? []).map(normRev) as DmBudgetRevision[]
   );
 }
 
 export const requestBudgetRevision = (lineId: string, requestedAmount: number, reason: string) =>
   run(
-    sb.from("dm_budget_revisions").insert({
+    D.insertBudgetRevision({
       line_id: lineId,
       requested_amount: Math.max(0, Number(requestedAmount) || 0),
       reason: reason.trim(),
@@ -625,21 +615,19 @@ export const requestBudgetRevision = (lineId: string, requestedAmount: number, r
 
 export const decideBudgetRevision = (revisionId: string, approve: boolean, comment = "") =>
   run(
-    sb.rpc("dm_budget_decide_revision", { _id: revisionId, _approve: approve, _comment: comment }),
+    D.rpcDecideBudgetRevision(revisionId, approve, comment),
     () => true
   );
 
 export const loadExpenses = (dept: string) =>
   run(
-    sb.from("dm_expenses").select("*").eq("department_id", dept).order("expense_date", { ascending: false }).order("created_at", { ascending: false }),
+    D.selectExpenses(dept),
     (d) => (d ?? []).map(normExp) as DmExpense[]
   );
 
 export const createExpense = (dept: string, f: ExpenseForm) =>
   run(
-    sb
-      .from("dm_expenses")
-      .insert({
+    D.insertExpense({
         department_id: dept,
         line_id: f.line_id || null,
         plan_id: f.plan_id || null,
@@ -649,17 +637,13 @@ export const createExpense = (dept: string, f: ExpenseForm) =>
         amount: Number(f.amount),
         voucher_no: f.voucher_no.trim(),
         reversal_of: f.reversal_of || null,
-      })
-      .select("id")
-      .single(),
+      }),
     (d) => d?.id as string
   );
 
 export const updateExpense = (id: string, f: ExpenseForm) =>
   run(
-    sb
-      .from("dm_expenses")
-      .update({
+    D.updateExpenseRow(id, {
         line_id: f.line_id || null,
         plan_id: f.plan_id || null,
         activity_id: f.activity_id || null,
@@ -667,16 +651,15 @@ export const updateExpense = (id: string, f: ExpenseForm) =>
         description: f.description.trim(),
         amount: Number(f.amount),
         voucher_no: f.voucher_no.trim(),
-      })
-      .eq("id", id),
+      }),
     () => true
   );
 
 export const setExpenseLocked = (id: string, locked: boolean) =>
-  run(sb.from("dm_expenses").update({ locked }).eq("id", id), () => true);
+  run(D.updateExpenseRow(id, { locked }), () => true);
 
 export const deleteExpense = (id: string) =>
-  run(sb.from("dm_expenses").delete().eq("id", id), () => true);
+  run(D.deleteExpenseRow(id), () => true);
 
 /** Quick summary of actionable items for the Home dashboard (Admin / HOD / Teacher). */
 export type ActionSummary = {

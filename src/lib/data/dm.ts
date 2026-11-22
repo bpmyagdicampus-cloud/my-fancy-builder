@@ -24,3 +24,22 @@ export const selectActivities = (dept: string, year: string) =>
 export const insertActivity = (row: Record<string, any>) => sb.from("dm_activities").insert(row).select("id").single();
 export const updateActivityRow = (id: string, patch: Record<string, any>) => sb.from("dm_activities").update(patch).eq("id", id);
 export const deleteActivityRow = (id: string) => sb.from("dm_activities").delete().eq("id", id);
+
+// ---- budget lines, revisions and expenses ----
+export const selectBudgetLines = (dept: string) =>
+  sb.from("dm_budget_lines").select("*").eq("department_id", dept).order("created_at", { ascending: false });
+export const insertBudgetLine = (row: Record<string, any>) => sb.from("dm_budget_lines").insert(row).select("id").single();
+export const updateBudgetLineRow = (id: string, patch: Record<string, any>) => sb.from("dm_budget_lines").update(patch).eq("id", id);
+export const deleteBudgetLineRow = (id: string) => sb.from("dm_budget_lines").delete().eq("id", id);
+
+export const selectBudgetRevisions = (lineIds: string[]) =>
+  sb.from("dm_budget_revisions").select("*").in("line_id", lineIds).order("requested_at", { ascending: false });
+export const insertBudgetRevision = (row: Record<string, any>) => sb.from("dm_budget_revisions").insert(row);
+export const rpcDecideBudgetRevision = (revisionId: string, approve: boolean, comment: string) =>
+  sb.rpc("dm_budget_decide_revision", { _id: revisionId, _approve: approve, _comment: comment });
+
+export const selectExpenses = (dept: string) =>
+  sb.from("dm_expenses").select("*").eq("department_id", dept).order("expense_date", { ascending: false }).order("created_at", { ascending: false });
+export const insertExpense = (row: Record<string, any>) => sb.from("dm_expenses").insert(row).select("id").single();
+export const updateExpenseRow = (id: string, patch: Record<string, any>) => sb.from("dm_expenses").update(patch).eq("id", id);
+export const deleteExpenseRow = (id: string) => sb.from("dm_expenses").delete().eq("id", id);
