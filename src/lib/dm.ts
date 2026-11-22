@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { friendly, type R } from "@/lib/sqc-data";
 import { isHomeRequest, PENDING_REQUEST_STATUSES, type Report } from "@/lib/sqc";
+import * as D from "@/lib/data/dm";
 
 // Department Management (docs/phase6/40_dept_mgmt.sql & 41_dept_evidence_storage.sql).
 // Every call runs WITH the signed-in user's login, so the database's row-level security
@@ -78,7 +79,7 @@ async function run<T>(p: PromiseLike<{ data: any; error: any }>, pick: (d: any) 
 }
 
 export async function loadYears(): Promise<R<AcademicYear[]>> {
-  return run(sb.from("academic_years").select("id,name,is_active").order("created_at"), (d) => d ?? []);
+  return run(D.selectAcademicYears(), (d) => d ?? []);
 }
 
 /** Counts for the dashboard, calculated from the saved records of one department and one academic year. */
@@ -191,20 +192,20 @@ const normPlan = (r: any): DmPlan => ({ ...r, estimated_budget: Number(r.estimat
 
 export const loadPlans = (dept: string, year: string) =>
   run(
-    sb.from("dm_plans").select("*").eq("department_id", dept).eq("academic_year", year).order("created_at", { ascending: false }),
+    D.selectPlans(dept, year),
     (d) => (d ?? []).map(normPlan) as DmPlan[]
   );
 export const loadRevisions = (planId: string) =>
   run(
-    sb.from("dm_plan_revisions").select("id,version,snapshot,changed_at").eq("plan_id", planId).order("version", { ascending: false }),
+    D.selectPlanRevisions(planId),
     (d) => (d ?? []) as PlanRevision[]
   );
 export const createPlan = (dept: string, year: string, f: PlanForm) =>
-  run(sb.from("dm_plans").insert({ department_id: dept, academic_year: year, ...f }).select("id").single(), (d) => d?.id as string);
-export const updatePlan = (id: string, f: PlanForm) => run(sb.from("dm_plans").update(f).eq("id", id), () => true);
+  run(D.insertPlan({ department_id: dept, academic_year: year, ...f }), (d) => d?.id as string);
+export const updatePlan = (id: string, f: PlanForm) => run(D.updatePlanRow(id, f), () => true);
 export const setPlanStatus = (id: string, status: DmPlan["status"], comment = "") =>
-  run(sb.from("dm_plans").update({ status, approval_comment: comment }).eq("id", id), () => true);
-export const deletePlan = (id: string) => run(sb.from("dm_plans").delete().eq("id", id), () => true);
+  run(D.updatePlanRow(id, { status, approval_comment: comment }), () => true);
+export const deletePlan = (id: string) => run(D.deletePlanRow(id), () => true);
 
 // ---------- Stage 3: Activities, Progress & Evidence ----------
 export type DmActivity = {
