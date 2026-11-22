@@ -17,3 +17,10 @@ export const selectPlanRevisions = (planId: string) =>
 export const insertPlan = (row: Record<string, any>) => sb.from("dm_plans").insert(row).select("id").single();
 export const updatePlanRow = (id: string, patch: Record<string, any>) => sb.from("dm_plans").update(patch).eq("id", id);
 export const deletePlanRow = (id: string) => sb.from("dm_plans").delete().eq("id", id);
+
+// ---- activities ----
+export const selectActivities = (dept: string, year: string) =>
+  sb.from("dm_activities").select("*").eq("department_id", dept).eq("academic_year", year).order("created_at", { ascending: false });
+export const insertActivity = (row: Record<string, any>) => sb.from("dm_activities").insert(row).select("id").single();
+export const updateActivityRow = (id: string, patch: Record<string, any>) => sb.from("dm_activities").update(patch).eq("id", id);
+export const deleteActivityRow = (id: string) => sb.from("dm_activities").delete().eq("id", id);

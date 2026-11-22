@@ -271,15 +271,13 @@ const normAct = (r: any): DmActivity => ({
 
 export const loadActivities = (dept: string, year: string) =>
   run(
-    sb.from("dm_activities").select("*").eq("department_id", dept).eq("academic_year", year).order("created_at", { ascending: false }),
+    D.selectActivities(dept, year),
     (d) => (d ?? []).map(normAct) as DmActivity[]
   );
 
 export const createActivity = (dept: string, year: string, f: ActivityForm) =>
   run(
-    sb
-      .from("dm_activities")
-      .insert({
+    D.insertActivity({
         department_id: dept,
         academic_year: year,
         ...f,
@@ -287,45 +285,37 @@ export const createActivity = (dept: string, year: string, f: ActivityForm) =>
         responsible_user_id: f.responsible_user_id || null,
         progress_pct: Math.min(100, Math.max(0, Math.round(Number(f.progress_pct) || 0))),
         budget_amount: Math.max(0, Number(f.budget_amount) || 0),
-      })
-      .select("id")
-      .single(),
+      }),
     (d) => d?.id as string
   );
 
 export const updateActivity = (id: string, f: ActivityForm) =>
   run(
-    sb
-      .from("dm_activities")
-      .update({
+    D.updateActivityRow(id, {
         ...f,
         plan_id: f.plan_id || null,
         responsible_user_id: f.responsible_user_id || null,
         progress_pct: Math.min(100, Math.max(0, Math.round(Number(f.progress_pct) || 0))),
         budget_amount: Math.max(0, Number(f.budget_amount) || 0),
-      })
-      .eq("id", id),
+      }),
     () => true
   );
 
 /** Specifically updates only progress columns so a responsible teacher can update their assigned activity under dm_activities_guard(). */
 export const updateActivityProgress = (id: string, p: ActivityProgressPatch) =>
   run(
-    sb
-      .from("dm_activities")
-      .update({
+    D.updateActivityRow(id, {
         actual_output: p.actual_output,
         status: p.status,
         progress_pct: Math.min(100, Math.max(0, Math.round(Number(p.progress_pct) || 0))),
         challenges: p.challenges,
         corrective_actions: p.corrective_actions,
         next_steps: p.next_steps,
-      })
-      .eq("id", id),
+      }),
     () => true
   );
 
-export const deleteActivity = (id: string) => run(sb.from("dm_activities").delete().eq("id", id), () => true);
+export const deleteActivity = (id: string) => run(D.deleteActivityRow(id), () => true);
 
 /** Loads teachers in the department (uses dm_dept_teachers RPC if installed, falling back to readable profiles). */
 export async function loadDeptTeachers(deptId: string, deptName = ""): Promise<DeptTeacher[]> {
