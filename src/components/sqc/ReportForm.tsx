@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BsDate } from "@/components/app/ui";
 import { todayBs } from "@/lib/bs";
 import { saveReport, type ClassTeaching, type Teacher } from "@/lib/sqc-data";
-import { className, combinedIssues, hhmm, validateReport, type Period, type Report, type ReportDraft, type SqcClass } from "@/lib/sqc";
+import { className, periodFor, combinedIssues, hhmm, validateReport, type Period, type Report, type ReportDraft, type SqcClass } from "@/lib/sqc";
 import { Checkbox } from "@/components/ui/checkbox";
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 
@@ -22,7 +22,7 @@ export function ReportForm({ classes, teachers, periods, teaching = [], initial,
   const [subOther, setSubOther] = useState(!!initial?.subject && !teaching.some((t) => t.class_id === initial.class_id && t.subject === initial.subject));
   const teacherList = (() => { const who = teachers.filter((t) => opts.some((o) => o.teacher_id === t.teacher_id)); return who.length ? who : teachers; })();
   const set = (p: Partial<ReportDraft>) => setD((x) => ({ ...x, ...p }));
-  const per = periods.find((p) => p.period_no === Number(d.period_no));
+  const per = periodFor(periods, Number(d.period_no), d.subject);
 
   const submit = async () => {
     const v = validateReport(d);

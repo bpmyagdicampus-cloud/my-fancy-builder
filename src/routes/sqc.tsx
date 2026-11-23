@@ -4,6 +4,7 @@ import { Page, Tabs } from "@/components/app/ui";
 import { ReportForm } from "@/components/sqc/ReportForm";
 import { ReportList } from "@/components/sqc/ReportList";
 import { SqcSetup, type StudentUser } from "@/components/sqc/SqcSetup";
+import { SubjectPeriodEditor } from "@/components/sqc/SubjectPeriodEditor";
 import { Summary } from "@/components/sqc/Summary";
 import { isStaff, useCloud } from "@/lib/cloud";
 import { adminListUsers, type AdminUser, type Result } from "@/lib/admin.functions";
@@ -15,6 +16,7 @@ import {
   loadClasses,
   loadMemberships,
   loadPeriods,
+  loadSubjectPeriods,
   loadReports,
   loadTeachers,
   type ClassTeaching,
@@ -76,6 +78,7 @@ function Sqc() {
   const [state, setState] = useState<"loading" | "ok" | "error">(() => (cachedSqcData ? "ok" : "loading"));
   const [error, setError] = useState("");
   const [tab, setTab] = useState<T>("list");
+  const [autoTabSet, setAutoTabSet] = useState(false);
   const [editing, setEditing] = useState<Report | null>(null);
   const [setupLoaded, setSetupLoaded] = useState(false);
 
@@ -88,7 +91,7 @@ function Sqc() {
     if (!c.userId) return;
 
     // 1. Fetch all primary SQC tables in a SINGLE parallel roundtrip (without blocking on syncClasses first!)
-    const [cl, pe, re, ac, me, tRes, sjRes] = await Promise.all([
+    const [cl, pe, re, ac, me, tRes, sjRes, spRes] = await Promise.all([
       loadClasses(),
       loadPeriods(),
       loadReports(),
@@ -96,6 +99,7 @@ function Sqc() {
       loadMemberships(c.userId),
       loadTeachers(),
       loadSubjects(),
+      loadSubjectPeriods(),
     ]);
 
     const bad = [cl, pe, re, ac, me].find((x) => !x.ok);
@@ -107,7 +111,7 @@ function Sqc() {
 
     const nextData: Data = {
       classes: cl.ok ? cl.data : [],
-      periods: pe.ok ? pe.data : [],
+      periods: pe.ok ? [...pe.data, ...(spRes.ok ? spRes.data : [])] : [],
       reports: re.ok ? re.data : [],
       actions: ac.ok ? ac.data : [],
       mine: me.ok ? me.data : [],
@@ -179,6 +183,13 @@ function Sqc() {
   if (admin || isRep) tabs.push(["new", "New record"]);
   tabs.push(["list", "Reports"], ["summary", "Summary"]);
   if (admin) tabs.push(["setup", "Setup"]);
+  // Staff and class representatives land on "New record" first; the Reports list stays one tap away.
+  useEffect(() => {
+    if (!autoTabSet && (admin || isRep)) {
+      setTab("new");
+      setAutoTabSet(true);
+    }
+  }, [admin, isRep, autoTabSet]);
 
   return (
     <Page
@@ -270,13 +281,20 @@ function Sqc() {
               {tab === "setup" && admin && (
                 <SqcSetup
                   classes={d.classes}
-                  periods={d.periods}
+                  periods={d.periods.filter((p) => !p.subject)}
                   members={d.members}
                   students={d.students}
                   onChanged={() => {
                     setSetupLoaded(false);
                     void load();
                   }}
+                />
+              )}
+              {tab === "setup" && admin && (
+                <SubjectPeriodEditor
+                  subjects={[...new Set(d.teaching.map((t) => t.subject))].filter(Boolean).sort()}
+                  periods={d.periods}
+                  onChanged={() => void load()}
                 />
               )}
             </>

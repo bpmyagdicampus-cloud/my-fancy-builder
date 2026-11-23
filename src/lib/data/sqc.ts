@@ -31,3 +31,10 @@ export const deleteSqcReport = (id: string) => sb.from("sqc_reports").delete().e
 
 export const selectSqcActions = () => sb.from("sqc_actions").select("*").order("created_at", { ascending: true }).limit(2000);
 export const insertSqcAction = (a: Record<string, unknown>) => sb.from("sqc_actions").insert(a);
+
+// ---- subject-wise period timings (table sqc_subject_periods) ----
+export const selectSqcSubjectPeriods = () =>
+  sb.from("sqc_subject_periods").select("subject,period_no,start_time,end_time").order("period_no");
+export const upsertSqcSubjectPeriod = (row: Record<string, unknown>) =>
+  sb.from("sqc_subject_periods").upsert(row, { onConflict: "subject,period_no" });
+export const deleteSqcSubjectPeriods = (subject: string) => sb.from("sqc_subject_periods").delete().eq("subject", subject);
