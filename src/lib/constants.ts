@@ -9,7 +9,7 @@ export const ACT_CATS = [
 ];
 export const CODES: [string, string][] = [
   ["L", "Lecture"], ["ICT", "ICT / PPT"], ["D", "Discussion"], ["GW", "Group work"], ["P", "Presentation"],
-  ["Q", "Quiz"], ["OQ", "Oral question"], ["SA", "Student activity"], ["Dm", "Demonstration"], ["PW", "Project work"],
+  ["Q", "Quiz"], ["OQ", "Oral question"], ["CW", "Class Work"], ["Dm", "Demonstration"], ["PW", "Project work"],
   ["CT", "Class test"], ["R", "Revision"], ["F", "Feedback"],
 ];
 export const RUBRIC = [

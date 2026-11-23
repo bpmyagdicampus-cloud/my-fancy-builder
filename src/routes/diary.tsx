@@ -282,6 +282,7 @@ function DiaryPage() {
                 <option value="TA">TA · शिक्षक अनुपस्थित (teacher absent)</option>
               </select>
             </div>
+            <fieldset disabled={!!ed.notHeld} className="contents">
             <div>
               <label className="lbl">Unit · एकाइ</label>
               <select
@@ -508,6 +509,7 @@ function DiaryPage() {
               </div>
             )}
           </div>
+            </fieldset>
 
           {/* Bottom Special Remark with "Include in monthly report?" checkbox */}
           <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">

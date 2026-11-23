@@ -61,6 +61,7 @@ class SafeBoundary extends Component<{ children: ReactNode }, { hasError: boolea
 function Plans() {
   const { profile, data } = useTeacher();
   const [tab, setTab] = useState<"annual" | "plans" | "lesson" | "blended">("annual");
+  const [showCalPrint, setShowCalPrint] = useState(true);
   const [cls, setCls] = useState("");
   const [lesson, setLesson] = useState<string>("");
   const [bl, setBl] = useState<string>("");
@@ -97,6 +98,12 @@ function Plans() {
           ]}
           summary={(u) => <><b>{u.unit}</b> · {u.lh} LH<div className="text-xs text-muted-foreground"><Dt d={u.from} /> → <Dt d={u.to} /></div></>} />}
         {c && (
+          <label className="no-print mb-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={showCalPrint} onChange={(e) => setShowCalPrint(e.target.checked)} />
+            <span>Print मा Annual calendar देखाउने · Show annual calendar in print</span>
+          </label>
+        )}
+        {c && (
           <section className="panel">
             <PrintHead title={<>Annual Teaching Plan — {c.name}, {c.subject} {c.code} ({c.year})</>} />
             <div className="mb-2 text-sm">Teacher: <b>{profile.name}</b>, {profile.designation} · Total LH: {c.totalLh} · Planned LH: {totalPlannedLh}</div>
@@ -106,7 +113,7 @@ function Plans() {
                 <tr key={u.id}><td>{i + 1}</td><td>{u.unit}</td><td className="whitespace-pre-line">{u.topics}</td><td>{u.lh}</td><td>{fmtBs(u.from)} – {fmtBs(u.to)}</td><td>{u.methods}{u.materials && <><br />{u.materials}</>}</td><td>{u.assessment}</td></tr>
               ))}</tbody>
             </table>
-            {data.cal.length > 0 && (<>
+            {showCalPrint && data.cal.length > 0 && (<>
               <h3 className="mb-1 mt-4 font-semibold">Academic calendar</h3>
               <table className="rtable"><thead><tr><th>Activity</th><th>Note</th><th>From</th><th>To</th></tr></thead>
                 <tbody>{[...data.cal].sort((a, b) => a.from.localeCompare(b.from)).map((e) => <tr key={e.id}><td>{e.type}</td><td>{e.title}</td><td>{fmtBs(e.from)}</td><td>{e.to ? fmtBs(e.to) : ""}</td></tr>)}</tbody></table>

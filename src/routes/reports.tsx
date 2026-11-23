@@ -177,7 +177,7 @@ function Monthly() {
           </tbody>
         </table>
         <div className="mt-1 text-[10px] text-muted-foreground">
-          Activities: number = LH taken; L Lecture, ICT, D Discussion, GW Group work, P Presentation, Q Quiz, OQ Oral, SA Student activity, Dm Demonstration, PW Project, CT Class test, R Revision, F Feedback
+          Activities: number = LH taken; L Lecture, ICT, D Discussion, GW Group work, P Presentation, Q Quiz, OQ Oral, CW Class Work, Dm Demonstration, PW Project, CT Class test, R Revision, F Feedback, SA Student absent, TA Teacher absent
         </div>
 
         <h3 className="mb-1 mt-4 font-bold">Status of Teaching Progress:</h3>
