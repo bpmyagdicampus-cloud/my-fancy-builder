@@ -203,10 +203,10 @@ function DiaryPage() {
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const area = (k: keyof Diary, l: string) => (
+  const area = (k: keyof Diary, l: string, off = false) => (
     <div>
       <label className="lbl">{l}</label>
-      <textarea
+      <textarea disabled={off}
         className="field min-h-16"
         value={(ed![k] as string) || ""}
         onChange={(e) => set({ [k]: e.target.value })}
@@ -284,7 +284,7 @@ function DiaryPage() {
             </div>
             <div>
               <label className="lbl">Unit · एकाइ</label>
-              <select
+              <select disabled={!!ed.notHeld}
                 className="field"
                 value={ed.unitId}
                 onChange={(e) => set({ unitId: e.target.value })}
@@ -301,7 +301,7 @@ function DiaryPage() {
             </div>
             <div className="sm:col-span-2">
               <label className="lbl">Topic taught · पढाएको शीर्षक / पाठ</label>
-              <input
+              <input disabled={!!ed.notHeld}
                 className="field"
                 placeholder="आज पढाएको मुख्य पाठ वा विषयवस्तु लेख्नुहोस्..."
                 value={ed.topic}
@@ -318,7 +318,7 @@ function DiaryPage() {
                 <div className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm">
                   <span className="text-muted-foreground font-medium">Total students:</span>
                   {editingCount === "total" ? (
-                    <input
+                    <input disabled={!!ed.notHeld}
                       type="number"
                       min={0}
                       autoFocus
@@ -329,7 +329,7 @@ function DiaryPage() {
                       onKeyDown={(e) => e.key === "Enter" && setEditingCount(null)}
                     />
                   ) : (
-                    <button
+                    <button disabled={!!ed.notHeld}
                       type="button"
                       className="rounded px-2 py-0.5 font-bold text-foreground hover:bg-muted transition-colors"
                       title="क्लिक गरेर कुल विद्यार्थी संख्या सच्याउनुहोस् · Click to edit total students"
@@ -339,7 +339,7 @@ function DiaryPage() {
                     </button>
                   )}
                   {classStuCount > 0 && ed.total !== classStuCount && (
-                    <button
+                    <button disabled={!!ed.notHeld}
                       type="button"
                       className="text-[11px] text-primary underline ml-1"
                       title="कक्षामा दर्ता भएको कुल विद्यार्थी संख्या राख्नुहोस्"
@@ -360,7 +360,7 @@ function DiaryPage() {
                 <div className="flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-1.5 shadow-sm">
                   <span className="text-muted-foreground font-medium">Present count:</span>
                   {editingCount === "present" ? (
-                    <input
+                    <input disabled={!!ed.notHeld}
                       type="number"
                       min={0}
                       max={Math.max(ed.total, pCount)}
@@ -372,7 +372,7 @@ function DiaryPage() {
                       onKeyDown={(e) => e.key === "Enter" && setEditingCount(null)}
                     />
                   ) : (
-                    <button
+                    <button disabled={!!ed.notHeld}
                       type="button"
                       className="rounded px-2 py-0.5 font-bold text-primary hover:bg-primary/10 transition-colors"
                       title="क्लिक गरेर उपस्थित संख्या राख्नुहोस् (अनुपस्थित संख्या स्वतः मिल्नेछ) · Click to set Present count"
@@ -387,7 +387,7 @@ function DiaryPage() {
                 <div className="flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-card px-3 py-1.5 shadow-sm">
                   <span className="text-muted-foreground font-medium">Absent count:</span>
                   {editingCount === "absent" ? (
-                    <input
+                    <input disabled={!!ed.notHeld}
                       type="number"
                       min={0}
                       max={Math.max(ed.total, aCount)}
@@ -399,7 +399,7 @@ function DiaryPage() {
                       onKeyDown={(e) => e.key === "Enter" && setEditingCount(null)}
                     />
                   ) : (
-                    <button
+                    <button disabled={!!ed.notHeld}
                       type="button"
                       className="rounded px-2 py-0.5 font-bold text-destructive hover:bg-destructive/10 transition-colors"
                       title="क्लिक गरेर अनुपस्थित संख्या सच्याउनुहोस् · Click to edit Absent count"
@@ -412,7 +412,7 @@ function DiaryPage() {
               </div>
 
               {stu.length > 0 && manualCount && pCount !== Math.max(0, ed.total - realAbsent.length) && (
-                <button
+                <button disabled={!!ed.notHeld}
                   type="button"
                   className="btn-soft !py-1 !px-2.5 text-xs"
                   onClick={syncCountWithStudentAttendance}
@@ -444,7 +444,7 @@ function DiaryPage() {
               {stu.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {stu.map((s, i) => (
-                    <button
+                    <button disabled={!!ed.notHeld}
                       key={s}
                       type="button"
                       className={
@@ -466,14 +466,14 @@ function DiaryPage() {
             </div>
 
             {/* Attendance Remarks */}
-            <div className="pt-1">{area("reasons", "Remarks")}</div>
+            <div className="pt-1">{area("reasons", "Remarks", !!ed.notHeld)}</div>
           </div>
 
           <div>
             <div className="lbl">Class activities (short codes for monthly report) · शिक्षण क्रियाकलाप कोड</div>
             <div className="flex flex-wrap gap-1.5">
               {CODES.map(([c, l]) => (
-                <button
+                <button disabled={!!ed.notHeld}
                   key={c}
                   type="button"
                   className={ed.codes.includes(c) ? "chip-on" : "chip"}
@@ -487,7 +487,7 @@ function DiaryPage() {
 
           {/* Collapsible Teaching Details Section to prevent form clutter */}
           <div className="rounded-xl border border-border/80 bg-background/60 p-3">
-            <button
+            <button disabled={!!ed.notHeld}
               type="button"
               className="flex w-full items-center justify-between text-left text-sm font-bold text-foreground"
               onClick={() => setShowMoreDetails((v) => !v)}
@@ -501,10 +501,10 @@ function DiaryPage() {
             </button>
             {showMoreDetails && (
               <div className="mt-3 grid gap-3 border-t border-border/60 pt-3 sm:grid-cols-2">
-                {area("methods", "Methods & methodology used")}
-                {area("studentActs", "Students' activities")}
-                {area("feedback", "Students' feedback")}
-                {area("evaluation", "Evaluation done")}
+                {area("methods", "Methods & methodology used", !!ed.notHeld)}
+                {area("studentActs", "Students' activities", !!ed.notHeld)}
+                {area("feedback", "Students' feedback", !!ed.notHeld)}
+                {area("evaluation", "Evaluation done", !!ed.notHeld)}
               </div>
             )}
           </div>
@@ -609,7 +609,7 @@ function DiaryPage() {
                     <span className="chip !py-0.5">
                       Present: <b className="text-primary">{p}</b>/{d.total} (A: <b className="text-destructive">{a}</b>)
                     </span>
-                    <span className="chip !py-0.5">{d.lh} LH</span>
+                    <span className={d.notHeld ? "chip !py-0.5 text-destructive" : "chip !py-0.5"}>{d.notHeld ? `${d.notHeld} · ${d.notHeld === "SA" ? "Student absent" : "Teacher absent"}` : `${d.lh} LH`}</span>
                   </div>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
