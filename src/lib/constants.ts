@@ -1,6 +1,6 @@
 export const CAL_TYPES = ["Regular classes", "Internal exam", "Result and feedback", "Final exam", "Dashain–Tihar holiday", "Winter holiday", "Summer holiday", "Public holiday", "Event"];
 export const HOLIDAY_TYPES = ["Dashain–Tihar holiday", "Winter holiday", "Summer holiday", "Public holiday"];
-export const ASSESS_KINDS = ["Assignment", "Project work", "Presentation", "Homework", "Quiz", "Oral question", "Class test", "Unit test", "Unit assessment (rubric)", "Internal exam", "Final exam"];
+export const ASSESS_KINDS = ["Assignment", "Project work", "Presentation", "Group work", "Homework", "Quiz", "Oral question", "Class test", "Unit test", "Unit assessment (rubric)", "Internal exam", "Final exam"];
 export const RESEARCH_CATS = ["Mini research", "Journal article", "Research committee work", "Thesis supervision", "Project work supervision"];
 export const ACT_CATS = [
   ...RESEARCH_CATS, "Extra class", "Best teaching method used", "Administrative responsibility", "Social contribution",

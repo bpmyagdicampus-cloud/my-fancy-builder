@@ -50,6 +50,10 @@ export type Diary = {
   remarkInMonthly?: boolean;
 };
 export type Assess = { id: string; classId: string; date: string; kind: string; title: string; max: number; marks: Record<string, { m: string; c: string }> };
+/** One component of an internal evaluation: attendance or an assessment kind, with its weight in marks. */
+export type EvalPart = { key: string; label: string; weight: number };
+/** Internal evaluation scheme for one class: full marks and the weight of each part (weights add up to full marks). */
+export type EvalScheme = { id: string; classId: string; fullMarks: number; parts: EvalPart[] };
 export type Act = { id: string; date: string; category: string; title: string; details: string };
 /** Blended learning lesson plan: before class, in class, after class. */
 export type Blended = {
@@ -68,6 +72,7 @@ export type Settings = { weeklyOff: string[]; yearId: string; activeYearId?: str
 export type Data = {
   classes: Cls[]; units: Unit[]; cal: CalEvent[]; lessons: Lesson[]; plans: Plan[]; blended: Blended[];
   diary: Diary[]; assess: Assess[]; acts: Act[]; reminders: Reminder[];
+  evalSchemes?: EvalScheme[];
   leaves: Leave[]; settings: Settings;
   students: Student[]; years: Year[];
   /** other academic years' records, stored while a different year is open */

@@ -2,6 +2,7 @@ import { RowActions } from "@/components/app/RowActions";
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { EntryDetails, DetailFields } from "@/components/app/EntryDetails";
 import { PeerObservationSection } from "@/components/records/PeerObservationSection";
+import { InternalEvaluation } from "@/components/records/InternalEvaluation";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Page, Tabs, Collection, ClassSelect, BsDate, Dt, NeedProfile } from "@/components/app/ui";
@@ -23,12 +24,13 @@ export const Route = createFileRoute("/records")({
 
 function Records() {
   const { profile } = useTeacher();
-  const [tab, setTab] = useState<"assess" | "acts" | "peer" | "rem" | "leave">("assess");
+  const [tab, setTab] = useState<"assess" | "eval" | "acts" | "peer" | "rem" | "leave">("assess");
   if (!profile) return <NeedProfile />;
   return (
     <Page title="Records">
-      <Tabs value={tab} onChange={setTab} items={[["assess", "Student assessment & exams"], ["acts", "Research & other activities"], ["peer", "Peer observation"], ["rem", "Reminders"], ["leave", "Leave"]]} />
+      <Tabs value={tab} onChange={setTab} items={[["assess", "Student assessment & exams"], ["eval", "Internal evaluation"], ["acts", "Research & other activities"], ["peer", "Peer observation"], ["rem", "Reminders"], ["leave", "Leave"]]} />
       {tab === "assess" && <Assessments />}
+      {tab === "eval" && <InternalEvaluation />}
       {tab === "peer" && <PeerObservationSection />}
       {tab === "acts" && <Collection k="acts" title="Activities beyond teaching"
         fields={[{ k: "date", l: "Date", t: "date" }, { k: "category", l: "Category", t: "sel", opts: ACT_CATS }, { k: "title", l: "Title", wide: true }, { k: "details", l: "Details / outcome", t: "area" }]}
