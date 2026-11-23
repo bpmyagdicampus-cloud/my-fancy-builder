@@ -71,7 +71,7 @@ export const setMember = (m: Membership) => run<null>(D.upsertSqcMember(m), () =
 export const removeMember = (userId: string, classId: string) => run<null>(D.deleteSqcMember(userId, classId), () => null);
 export const savePeriod = (p: Period) => run<null>(D.upsertSqcPeriod({ period_no: p.period_no, start_time: p.start_time, end_time: p.end_time }), () => null);
 export const deletePeriod = (n: number) => run<null>(D.deleteSqcPeriod(n), () => null);
-export const loadSubjectPeriods = () => run<Period[]>(D.selectSqcSubjectPeriods(), (d) => d ?? []);
-export const saveSubjectPeriod = (subject: string, p: Period) =>
-  run<null>(D.upsertSqcSubjectPeriod({ subject, period_no: p.period_no, start_time: p.start_time, end_time: p.end_time }), () => null);
-export const clearSubjectPeriods = (subject: string) => run<null>(D.deleteSqcSubjectPeriods(subject), () => null);
+export const loadClassPeriods = () => run<Period[]>(D.selectSqcClassPeriods(), (d) => d ?? []);
+export const saveClassPeriod = (classId: string, p: Period) =>
+  run<null>(D.upsertSqcClassPeriod({ class_id: classId, period_no: p.period_no, start_time: p.start_time, end_time: p.end_time }), () => null);
+export const clearClassPeriods = (classId: string) => run<null>(D.deleteSqcClassPeriods(classId), () => null);

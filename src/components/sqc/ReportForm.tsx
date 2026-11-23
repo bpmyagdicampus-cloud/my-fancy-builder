@@ -22,7 +22,7 @@ export function ReportForm({ classes, teachers, periods, teaching = [], initial,
   const [subOther, setSubOther] = useState(!!initial?.subject && !teaching.some((t) => t.class_id === initial.class_id && t.subject === initial.subject));
   const teacherList = (() => { const who = teachers.filter((t) => opts.some((o) => o.teacher_id === t.teacher_id)); return who.length ? who : teachers; })();
   const set = (p: Partial<ReportDraft>) => setD((x) => ({ ...x, ...p }));
-  const per = periodFor(periods, Number(d.period_no), d.subject);
+  const per = periodFor(periods, Number(d.period_no), d.class_id);
 
   const submit = async () => {
     const v = validateReport(d);

@@ -4,7 +4,7 @@ import { Page, Tabs } from "@/components/app/ui";
 import { ReportForm } from "@/components/sqc/ReportForm";
 import { ReportList } from "@/components/sqc/ReportList";
 import { SqcSetup, type StudentUser } from "@/components/sqc/SqcSetup";
-import { SubjectPeriodEditor } from "@/components/sqc/SubjectPeriodEditor";
+import { ClassPeriodEditor } from "@/components/sqc/SubjectPeriodEditor";
 import { Summary } from "@/components/sqc/Summary";
 import { isStaff, useCloud } from "@/lib/cloud";
 import { adminListUsers, type AdminUser, type Result } from "@/lib/admin.functions";
@@ -16,7 +16,7 @@ import {
   loadClasses,
   loadMemberships,
   loadPeriods,
-  loadSubjectPeriods,
+  loadClassPeriods,
   loadReports,
   loadTeachers,
   type ClassTeaching,
@@ -99,7 +99,7 @@ function Sqc() {
       loadMemberships(c.userId),
       loadTeachers(),
       loadSubjects(),
-      loadSubjectPeriods(),
+      loadClassPeriods(),
     ]);
 
     const bad = [cl, pe, re, ac, me].find((x) => !x.ok);
@@ -281,7 +281,7 @@ function Sqc() {
               {tab === "setup" && admin && (
                 <SqcSetup
                   classes={d.classes}
-                  periods={d.periods.filter((p) => !p.subject)}
+                  periods={d.periods.filter((p) => !p.class_id)}
                   members={d.members}
                   students={d.students}
                   onChanged={() => {
@@ -291,11 +291,11 @@ function Sqc() {
                 />
               )}
               {tab === "setup" && admin && (
-                <SubjectPeriodEditor
-                  subjects={[...new Set(d.teaching.map((t) => t.subject))].filter(Boolean).sort()}
-                  periods={d.periods}
-                  onChanged={() => void load()}
-                />
+                <ClassPeriodEditor
+    classes={d.classes}
+    periods={d.periods}
+    onChanged={() => void load()}
+  />
               )}
             </>
           )}

@@ -5,7 +5,7 @@ export type Status = (typeof STATUSES)[number];
 export const STATUS_NE: Record<Status, string> = { Submitted: "पेस भएको", "Under Review": "समीक्षामा", "In Progress": "प्रक्रियामा", Resolved: "समाधान भएको" };
 
 export type SqcClass = { id: string; name: string; section: string };
-export type Period = { period_no: number; start_time: string; end_time: string; subject?: string };
+export type Period = { period_no: number; start_time: string; end_time: string; class_id?: string };
 export type Action = { id: string; report_id: string; response: string; responsible: string; action_taken: string; resolved_on: string | null; status: Status; created_at: string };
 export type Report = {
   id: string; class_id: string; report_date: string; period_no: number;
@@ -49,15 +49,15 @@ export function validateReport(r: ReportDraft): string | null {
 }
 
 /** Minutes the teacher came after the scheduled start (negative = early). null when it cannot be known. */
-/** Timing for a subject if one is set, otherwise the global timing for that period number. */
-export function periodFor(periods: Period[], period_no: number, subject?: string) {
-  return periods.find((p) => p.period_no === period_no && !!p.subject && p.subject === subject)
-    ?? periods.find((p) => p.period_no === period_no && !p.subject);
+/** Timing for a class if one is set, otherwise the global timing for that period number. */
+export function periodFor(periods: Period[], period_no: number, classId?: string) {
+  return periods.find((p) => p.period_no === period_no && !!p.class_id && p.class_id === classId)
+    ?? periods.find((p) => p.period_no === period_no && !p.class_id);
 }
 
-export function lateMinutes(r: Pick<Report, "held" | "arrival_time" | "period_no" | "subject">, periods: Period[]) {
+export function lateMinutes(r: Pick<Report, "held" | "arrival_time" | "period_no" | "class_id">, periods: Period[]) {
   if (!r.held) return null;
-  const per = periodFor(periods, r.period_no, r.subject);
+  const per = periodFor(periods, r.period_no, r.class_id);
   const a = toMin(r.arrival_time), s = toMin(per?.start_time);
   return a === null || s === null ? null : a - s;
 }
