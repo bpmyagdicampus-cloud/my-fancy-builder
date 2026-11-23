@@ -1,16 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Page, BsDate, ClassSelect, NeedProfile, Dt } from "@/components/app/ui";
-import {
-  updateData,
-  uid,
-  useTeacher,
-  studentsOf,
-  absentNamesOf,
-  presentCountOf,
-  absentCountOf,
-  type Diary,
-} from "@/lib/store";
+import { updateData, uid, useTeacher, studentsOf, absentNamesOf, presentCountOf, absentCountOf, type Diary, attendanceTakenOf } from "@/lib/store";
 import { todayBs, weekday, inRange, fmtBs } from "@/lib/bs";
 import { CODES, HOLIDAY_TYPES } from "@/lib/constants";
 import { weeklyOffOf } from "@/lib/migrate";
@@ -90,6 +81,7 @@ function DiaryPage() {
     copy.total = total;
     copy.present = p;
     copy.absent = realAbs;
+    copy.attendanceTaken = copy.attendanceTaken ?? realAbs.length > 0;
     setEditingCount(null);
     setManualCount(p !== Math.max(0, total - realAbs.length));
     setShowMoreDetails(!!(copy.methods || copy.studentActs || copy.feedback || copy.evaluation));
@@ -177,7 +169,7 @@ function DiaryPage() {
     const cleanEntry: Diary = {
       ...ed,
       present: pCount,
-      absent: realAbsent,
+      absent: ed.attendanceTaken ? realAbsent : [],
       remarkInMonthly: !!ed.remarkInMonthly,
     };
 
@@ -427,6 +419,10 @@ function DiaryPage() {
               * माथिको <b>Present count ({pCount})</b> शिक्षकको मासिक प्रतिवेदन (Monthly Report) मा गणना हुन्छ।
             </div>
 
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input disabled={!!ed.notHeld} type="checkbox" checked={!!ed.attendanceTaken} onChange={(e) => set({ attendanceTaken: e.target.checked })} />
+              विद्यार्थी हाजिरी लिने · Take student attendance
+            </label>
             {/* Individual Student Attendance Section */}
             <div className="border-t border-border/70 pt-2.5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -441,7 +437,7 @@ function DiaryPage() {
                 )}
               </div>
 
-              {stu.length > 0 ? (
+              {!ed.attendanceTaken ? null : stu.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {stu.map((s, i) => (
                     <button disabled={!!ed.notHeld}

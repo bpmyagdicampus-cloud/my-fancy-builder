@@ -32,6 +32,8 @@ export type Diary = {
   /** Explicit Present headcount set by the teacher (used in teacher Monthly/Daily report counts). */
   present?: number;
   absent: string[];
+  /** Whether student-wise attendance was taken for this entry. When false, only the total/present counts are kept. */
+  attendanceTaken?: boolean;
   /** Attendance remarks (shown in the Attendance section). */
   reasons: string;
   codes: string[];
@@ -214,6 +216,10 @@ export const studentsOf = (c?: Cls) => (c?.students || "").split("\n").map((s) =
 /** Actual student names marked absent (ignores legacy "#1" placeholder tokens). */
 export const absentNamesOf = (e?: Pick<Diary, "absent"> | null) =>
   (e?.absent || []).filter((s) => typeof s === "string" && !s.startsWith("#"));
+
+/** Legacy entries (no flag) count as taken when they already have absent students. */
+export const attendanceTakenOf = (e: Pick<Diary, "absent" | "attendanceTaken">) =>
+  e.attendanceTaken ?? absentNamesOf(e).length > 0;
 
 /** Effective Present student headcount for teacher reports (Monthly / Daily report). */
 export const presentCountOf = (e?: Pick<Diary, "total" | "absent" | "present"> | null) => {

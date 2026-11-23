@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ClassSelect } from "@/components/app/ui";
-import { useTeacher, updateData, studentsOf, uid, type EvalScheme } from "@/lib/store";
+import { useTeacher, updateData, studentsOf, uid, attendanceTakenOf, type EvalScheme } from "@/lib/store";
 import { ASSESS_KINDS } from "@/lib/constants";
 
 const ATT = "attendance";
@@ -44,7 +44,7 @@ export function InternalEvaluation() {
 
   // ---- report ----
   const students = studentsOf(data.classes.find((c) => c.id === cls));
-  const diaries = data.diary.filter((e) => e.classId === cls && !e.notHeld && (e.total ?? 0) > 0);
+  const diaries = data.diary.filter((e) => e.classId === cls && !e.notHeld && attendanceTakenOf(e) && (e.total ?? 0) > 0);
   const rows = saved
     ? students.map((name, i) => {
         const cells: (number | null)[] = saved.parts.map((p) => {
