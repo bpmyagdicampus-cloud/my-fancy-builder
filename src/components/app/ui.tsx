@@ -570,9 +570,17 @@ function exportPage(kind: "xls" | "doc") {
     const box = t.closest("section") ?? t.parentElement;
     if (!box || seen.has(box)) return;
     seen.add(box);
-    const copy = box.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll(".no-print, button, select, input, textarea").forEach((n) => n.remove());
-    parts.push(copy.innerHTML);
+    const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const heads = Array.from(box.querySelectorAll("h1, h2, h3")).map((h) => `<h3>${esc((h.textContent || "").trim())}</h3>`);
+    const tables = Array.from(box.querySelectorAll("table.rtable")).map((tb) => {
+      const c = tb.cloneNode(true) as HTMLTableElement;
+      c.setAttribute("border", "1");
+      c.querySelectorAll("td, th").forEach((cell) => {
+        cell.innerHTML = esc((cell.textContent || "").replace(/\s+/g, " ").trim());
+      });
+      return c.outerHTML;
+    });
+    parts.push([...heads, ...tables].join("\n"));
   });
   if (!parts.length) {
     alert("Nothing to export on this page yet. Choose a class / period first so the report is shown.");

@@ -161,3 +161,9 @@
 @keyframes sqc-request-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .sqc-request-alert { animation: sqc-request-blink 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sqc-request-alert { animation: none; } }
+
+/* Print: nothing may clip the report to the first page or to a scroll box. */
+@media print {
+  html, body, #root { height: auto !important; max-height: none !important; overflow: visible !important; }
+  * { max-height: none !important; overflow: visible !important; }
+}
