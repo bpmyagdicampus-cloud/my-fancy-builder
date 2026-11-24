@@ -461,13 +461,22 @@ function Student() {
 
 function Progress() {
   const { profile, data } = useTeacher();
+  const [pick, setPick] = useState("all");
+  const subjects = [...new Set(data.classes.map((c) => c.subject).filter(Boolean))] as string[];
   return (
     <section className="panel">
       <PrintHead title="Annual Plan vs Actual Teaching Progress" />
       <div className="mb-2 text-sm">
         Teacher: <b>{profile!.name}</b> · as of {fmtBs(todayBs())}
       </div>
-      {data.classes.map((c) => {
+        <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+          <label className="text-xs font-semibold">Subject · विषय</label>
+          <select className="field !w-64" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="all">All subjects · सबै विषय</option>
+            {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+      {[...data.classes].filter((c) => pick === "all" || c.subject === pick).map((c) => {
         const units = data.units.filter((u) => u.classId === c.id).sort((a, b) => a.from.localeCompare(b.from));
         const done = totalLhDone(data.diary, c.id);
         return (
