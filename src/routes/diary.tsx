@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Page, BsDate, ClassSelect, NeedProfile, Dt } from "@/components/app/ui";
 import { updateData, uid, useTeacher, studentsOf, absentNamesOf, presentCountOf, absentCountOf, type Diary, attendanceTakenOf } from "@/lib/store";
+import { isEntryLocked } from "@/lib/submissions";
 import { todayBs, weekday, inRange, fmtBs } from "@/lib/bs";
 import { CODES, HOLIDAY_TYPES } from "@/lib/constants";
 import { weeklyOffOf } from "@/lib/migrate";
@@ -148,7 +149,8 @@ function DiaryPage() {
     set({ present: Math.max(0, ed.total - realAbsent.length) });
   };
 
-  const save = () => {
+  const save = async () => {
+    if (ed && profile?.id && (await isEntryLocked(profile.id, ed.date))) return alert("यो मितिको रिपोर्ट submit भई जवाफको पर्खाइमा छ। जवाफ नआएसम्म सच्याउन सकिँदैन।");
     if (!ed?.classId) return alert("Select a class");
     if (!confirmEditedSave(ed.id)) return;
     const isOff = weeklyOffOf(data).includes(weekday(ed.date));

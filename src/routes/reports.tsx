@@ -1,4 +1,6 @@
 import { PeerFeedbackReport } from "@/components/reports/PeerFeedbackReport";
+import { SubmitBar } from "@/components/reports/SubmitBar";
+import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Page, Tabs, ClassSelect, BsDate, BsMonth, PrintHead, Signatures, PrintBtn, NeedProfile } from "@/components/app/ui";
@@ -40,6 +42,7 @@ function Reports() {
           ["student", "Student report"],
           ["progress", "Plan vs progress"],
           ["peer", "Peer observation feedback"],
+          ["inbox", "Submitted · जवाफ"],
         ]}
       />
       {tab === "month" && <Monthly />}
@@ -47,6 +50,7 @@ function Reports() {
       {tab === "student" && <Student />}
       {tab === "progress" && <Progress />}
       {tab === "peer" && <PeerFeedbackReport />}
+      {tab === "inbox" && <SubmissionsInbox />}
     </Page>
   );
 }
@@ -97,6 +101,7 @@ function Monthly() {
 
   return (
     <>
+      <SubmitBar kind="monthly" periodKey={month} summary={{ lh: data.diary.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + (e.lh || 0), 0), entries: data.diary.filter((e) => e.date.startsWith(month)).length }} />
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
@@ -244,6 +249,7 @@ function Daily() {
   const acts = data.acts.filter((a) => a.date === d);
   return (
     <>
+      <SubmitBar kind="daily" periodKey={d} summary={{ lh: es.reduce((a, e) => a + (e.lh || 0), 0), entries: es.length, activities: acts.length }} />
       <div className="no-print mb-3 w-80">
         <BsDate value={d} onChange={setD} />
       </div>
