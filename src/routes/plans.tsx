@@ -65,6 +65,27 @@ function Plans() {
   const [cls, setCls] = useState("");
   const [lesson, setLesson] = useState<string>("");
   const [bl, setBl] = useState<string>("");
+  const [lfMode, setLfMode] = useState<"all" | "subject" | "date">("all");
+  const [lfVal, setLfVal] = useState("");
+  const subjectOf = (classId?: string) => (data.classes || []).find((c: any) => c && c.id === classId)?.subject || "";
+  const lf = (x: any) => (lfMode === "all" || !lfVal ? true : lfMode === "subject" ? subjectOf(x?.classId) === lfVal : String(x?.date || "").startsWith(lfVal));
+  const lfSubjects = [...new Set((data.classes || []).map((c: any) => c?.subject).filter(Boolean))] as string[];
+  const LfBar = () => (
+    <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+      <select className="field !w-44" value={lfMode} onChange={(e) => { setLfMode(e.target.value as "all" | "subject" | "date"); setLfVal(""); }}>
+        <option value="all">All · सबै</option>
+        <option value="subject">Subject-wise · विषय अनुसार</option>
+        <option value="date">Date-wise · मिति अनुसार</option>
+      </select>
+      {lfMode === "subject" && (
+        <select className="field !w-56" value={lfVal} onChange={(e) => setLfVal(e.target.value)}>
+          <option value="">— विषय छान्नुहोस् —</option>
+          {lfSubjects.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      )}
+      {lfMode === "date" && <input className="field !w-44" type="text" placeholder="2083-08-07" value={lfVal} onChange={(e) => setLfVal(e.target.value)} />}
+    </div>
+  );
   const [guide, setGuide] = useState(false);
   const [sample, setSample] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -137,7 +158,8 @@ function Plans() {
       </>}
 
       {tab === "lesson" && (<>
-        <Collection k="lessons" title="Period-wise lesson plans"
+        <LfBar />
+        <Collection k="lessons" filter={lf} title="Period-wise lesson plans"
           rowButtons
           onView={(l) => setLesson(l.id)}
           fields={[{ k: "classId", l: "Class", t: "cls" }, { k: "date", l: "Date", t: "date" }, { k: "from", l: "Start time", t: "time" }, { k: "to", l: "End time", t: "time" }, { k: "title", l: "Lesson title" }, { k: "level", l: "Grade level" }, { k: "objectives", l: "Learning objectives (Bloom's taxonomy, lower → higher)", t: "area" }, { k: "steps", l: "Teaching steps", t: "rows", cols: [["step", "Step & time (e.g. Motivation – 5 min)"], ["activity", "Activity"], ["theory", "Learning theory / model"]] }, { k: "resources", l: "Resources", t: "area" }, { k: "assessment", l: "Assessment & feedback", t: "area" }]}
@@ -150,6 +172,7 @@ function Plans() {
 
       {tab === "blended" && (
         <SafeBoundary>
+          <LfBar />
           {guide && (
             <section className="panel no-print mb-3">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -197,7 +220,7 @@ function Plans() {
             </section>
           )}
           <Collection
-            k="blended"
+            k="blended" filter={lf}
             title="Blended Learning Lesson Plans"
             titleExtra={
               <button
