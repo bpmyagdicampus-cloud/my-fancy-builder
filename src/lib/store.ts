@@ -262,3 +262,24 @@ export function importProfile(json: string, select = true) {
     if (select) x.current = id;
   }, true);
 }
+
+/** One file with everything on this device (all profiles and their data). Restore reads the same file back. */
+export function exportAll(): string {
+  return JSON.stringify(
+    { format: "shikshak-diary-backup", version: 1, exportedAt: new Date().toISOString(), db: { profiles: db.profiles, current: db.current, data: db.data } },
+    null,
+    2,
+  );
+}
+export function importAll(json: string) {
+  const o = JSON.parse(json);
+  const d = o && o.format === "shikshak-diary-backup" ? o.db : null;
+  if (!d || !Array.isArray(d.profiles) || !d.data || typeof d.data !== "object") throw new Error("यो backup फाइल मिलेन। (Not a valid backup file)");
+  const data: Record<string, Data> = {};
+  for (const [k, v] of Object.entries(d.data)) data[k] = normalizeData(v as Data);
+  mutate((x) => {
+    x.profiles = d.profiles;
+    x.data = data;
+    x.current = d.current ?? null;
+  }, true);
+}
