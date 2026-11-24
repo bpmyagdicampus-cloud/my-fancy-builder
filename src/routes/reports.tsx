@@ -1,5 +1,6 @@
 import { PeerFeedbackReport } from "@/components/reports/PeerFeedbackReport";
 import { SubmitBar } from "@/components/reports/SubmitBar";
+import { PeerObsList } from "@/components/reports/PeerObsList";
 import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -102,6 +103,7 @@ function Monthly() {
   return (
     <>
       <SubmitBar kind="monthly" periodKey={month} summary={{ lh: data.diary.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + (e.lh || 0), 0), entries: data.diary.filter((e) => e.date.startsWith(month)).length }} />
+      <PeerObsList match={(x) => x.startsWith(month)} />
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
@@ -250,6 +252,7 @@ function Daily() {
   return (
     <>
       <SubmitBar kind="daily" periodKey={d} summary={{ lh: es.reduce((a, e) => a + (e.lh || 0), 0), entries: es.length, activities: acts.length }} />
+      <PeerObsList match={(x) => x === d} />
       <div className="no-print mb-3 w-80">
         <BsDate value={d} onChange={setD} />
       </div>
