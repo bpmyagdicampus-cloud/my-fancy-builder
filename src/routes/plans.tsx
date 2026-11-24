@@ -159,7 +159,7 @@ function Plans() {
 
       {tab === "lesson" && (<>
         <LfBar />
-        <Collection k="lessons" filter={lf} title="Period-wise lesson plans"
+        <Collection k="lessons" filter={lf} listToggle title="Period-wise lesson plans"
           rowButtons
           onView={(l) => setLesson(l.id)}
           fields={[{ k: "classId", l: "Class", t: "cls" }, { k: "date", l: "Date", t: "date" }, { k: "from", l: "Start time", t: "time" }, { k: "to", l: "End time", t: "time" }, { k: "title", l: "Lesson title" }, { k: "level", l: "Grade level" }, { k: "objectives", l: "Learning objectives (Bloom's taxonomy, lower → higher)", t: "area" }, { k: "steps", l: "Teaching steps", t: "rows", cols: [["step", "Step & time (e.g. Motivation – 5 min)"], ["activity", "Activity"], ["theory", "Learning theory / model"]] }, { k: "resources", l: "Resources", t: "area" }, { k: "assessment", l: "Assessment & feedback", t: "area" }]}
@@ -220,7 +220,7 @@ function Plans() {
             </section>
           )}
           <Collection
-            k="blended" filter={lf}
+            k="blended" filter={lf} listToggle
             title="Blended Learning Lesson Plans"
             titleExtra={
               <button

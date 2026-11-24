@@ -381,6 +381,7 @@ export function Collection({
   rowExtra,
   titleExtra,
   onView,
+  listToggle,
 }: {
   k: ListKey;
   title: string;
@@ -393,6 +394,7 @@ export function Collection({
   canDelete?: (r: any) => string | null;
   /** show visible Edit / Delete buttons on every row */
   rowButtons?: boolean;
+  listToggle?: boolean;
   /** extra buttons shown beside Edit / Delete (needs rowButtons) */
   rowExtra?: (r: any) => ReactNode;
   /** shown right after the title and the count (for example a Guide button) */
@@ -408,6 +410,9 @@ export function Collection({
     else setViewed(row);
   };
   let list = ((data[k] || []) as Rec[]).filter((x) => Boolean(x) && (filter ? filter(x) : true));
+  const [showList, setShowList] = useState(!listToggle);
+  const fullCount = ((data[k] || []) as Rec[]).filter((x) => Boolean(x) && (filter ? filter(x) : true)).length;
+  if (listToggle && !showList) list = [];
   list = [...list].sort(
     sort ?? ((a, b) => String(b?.date ?? b?.from ?? "").localeCompare(String(a?.date ?? a?.from ?? "")))
   );
@@ -458,7 +463,7 @@ export function Collection({
         <h2 className="min-w-0 break-words text-lg font-bold">
           {title}{" "}
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-            {list.length}
+            {listToggle && !showList ? fullCount : list.length}
           </span>
           {titleExtra && <span className="ml-2 align-middle">{titleExtra}</span>}
         </h2>
@@ -468,6 +473,12 @@ export function Collection({
           </button>
         )}
       </div>
+      {listToggle && (
+        <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold">
+          <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
+          सूची देखाउने · Show list
+        </label>
+      )}
       {ed && (
         <div ref={editRef} className="scroll-mt-24 mb-4 rounded-xl border border-primary/30 bg-secondary/40 p-4 shadow-sm">
           <FormFields fields={fields} value={ed} onChange={setEd} />
