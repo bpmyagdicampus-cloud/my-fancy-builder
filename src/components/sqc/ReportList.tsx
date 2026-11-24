@@ -4,21 +4,21 @@ import { PrintBtn } from "@/components/app/ui";
 import { PeriodPicker, defaultSpan, spanRange, type Span } from "@/components/sqc/PeriodPicker";
 import { fmtBs, todayBs } from "@/lib/bs";
 import { addAction, deleteReport } from "@/lib/sqc-data";
-import { STATUSES, STATUS_NE, className, combinedIssues, durationMinutes, filterReports, fmtMin, hhmm, lateMinutes, type Action, type Filters, type Period, type Report, type SqcClass, type Status } from "@/lib/sqc";
+import { STATUSES, STATUS_NE, className, combinedIssues, periodFor, durationMinutes, filterReports, fmtMin, hhmm, lateMinutes, type Action, type Filters, type Period, type Report, type SqcClass, type Status } from "@/lib/sqc";
 import { BsDate } from "@/components/app/ui";
 
 const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n) + "…" : s);
 const Chip = ({ s }: { s: Status }) => <span className={s === "Resolved" ? "chip-on" : "chip"}>{STATUS_NE[s]} · {s}</span>;
 
-export function ReportList({ rows, classes, periods, actions, admin, canEdit, onEdit, onChanged }: {
+export function ReportList({ rows, classes, periods, actions, admin, canEdit, onEdit, onChanged, pendingOnly }: {
   rows: Report[]; classes: SqcClass[]; periods: Period[]; actions: Action[]; admin: boolean; canEdit: boolean;
-  onEdit: (r: Report) => void; onChanged: () => void;
+  onEdit: (r: Report) => void; onChanged: () => void; pendingOnly?: boolean;
 }) {
   const [span, setSpan] = useState<Span>(() => ({ ...defaultSpan(todayBs()), mode: "all" }));
   const [f, setF] = useState<Filters>({});
   const [sel, setSel] = useState<string | null>(null);
   const range = spanRange(span);
-  const filters: Filters = { ...f, from: range.from, to: range.to };
+  const filters: Filters = { ...f, from: range.from, to: range.to, ...(pendingOnly ? { pending: true } : {}) };
   const list = useMemo(() => filterReports(rows, filters, classes), [rows, f, span, classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const teacherNames = useMemo(() => [...new Map(rows.map((r) => [r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name])).entries()], [rows]);
   const chosen = rows.find((r) => r.id === sel) ?? null;
@@ -46,7 +46,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
       {/* wide screens and print: table */}
       <div className="hidden overflow-x-auto md:block print:block">
         <table className="rtable">
-          <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print"></th></tr></thead>
+          <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>कक्षा समय · Class time</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print"></th></tr></thead>
           <tbody>
             {list.map((r) => {
               const late = lateMinutes(r, periods);
@@ -56,6 +56,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
                   <td>{r.teacher_name || "—"}<div className="text-[11px] text-muted-foreground">{r.subject}</div></td>
                   <td>{r.held ? "Yes" : `No — ${short(r.not_held_reason, 40)}`}</td>
                   <td>{r.held ? `${hhmm(r.arrival_time)}–${hhmm(r.departure_time) || "?"}` : "—"}</td>
+                  <td>{(() => { const per = periodFor(periods, r.period_no, r.class_id); return per ? `${hhmm(per.start_time)}–${hhmm(per.end_time)}` : "—"; })()}</td>
                   <td>{late === null ? "—" : late > 0 ? fmtMin(late) : "on time"}</td>
                   <td>{short([r.issues, r.facilities, r.requests, r.suggestions].filter(Boolean).join(" | "), 80) || "—"}</td>
                   <td><Chip s={r.status} /></td>
