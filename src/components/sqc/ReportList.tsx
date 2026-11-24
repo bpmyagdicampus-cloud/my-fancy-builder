@@ -59,7 +59,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
                   <td>{(() => { const per = periodFor(periods, r.period_no, r.class_id); return per ? `${hhmm(per.start_time)}–${hhmm(per.end_time)}` : "—"; })()}</td>
                   <td>{late === null ? "—" : late > 0 ? fmtMin(late) : "on time"}</td>
                   <td>{short([r.issues, r.facilities, r.requests, r.suggestions].filter(Boolean).join(" | "), 80) || "—"}</td>
-                  <td><Chip s={r.status} /></td>
+                  <td><Chip s={r.status} />{admin && r.status === "Submitted" && <div className="mt-1 animate-pulse text-xs font-extrabold text-red-600">● जवाफ बाँकी · Respond</div>}</td>
                   <td className="no-print">{menu(r)}</td>
                 </tr>
               );
@@ -73,6 +73,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
         {list.map((r) => (
           <div key={r.id} className="panel grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-left"><div className="min-w-0 break-words" onClick={() => setSel(r.id)}>
             <div className="flex items-center gap-2"><b>{fmtBs(r.report_date)} · P{r.period_no}</b><span className="flex-1" /><Chip s={r.status} /></div>
+          {admin && r.status === "Submitted" && <div className="animate-pulse text-right text-xs font-extrabold text-red-600">● जवाफ बाँकी · Respond</div>}
             <div className="text-sm">{className(classes.find((c) => c.id === r.class_id))} · {r.teacher_name || "—"}</div>
             <div className="text-xs text-muted-foreground">{r.held ? `Held ${hhmm(r.arrival_time)}–${hhmm(r.departure_time) || "?"}` : `Not held: ${short(r.not_held_reason, 50)}`}</div>
           </div>{menu(r)}</div>

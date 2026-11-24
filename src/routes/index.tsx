@@ -317,7 +317,7 @@ function Home() {
             {actSum.pendingSqcReports > 0 && (
               <Link
                 to="/sqc"
-                hash="pending"
+                search={{ pending: "1" }}
                 className="sqc-request-alert rounded-full bg-accent px-3 py-1 font-extrabold text-accent-foreground ring-2 ring-primary/30"
               >
                 ⚠ SQC रिपोर्ट सम्बोधन हुन बाँकी: {actSum.pendingSqcReports}

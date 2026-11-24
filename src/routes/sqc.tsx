@@ -26,6 +26,7 @@ import {
 import type { Action, Period, Report, SqcClass } from "@/lib/sqc";
 
 export const Route = createFileRoute("/sqc")({
+  validateSearch: (search: Record<string, unknown>) => ({ pending: search.pending === "1" ? ("1" as const) : undefined }),
   head: () => ({
     meta: [
       { title: "SQC — Student Quality Control" },
@@ -52,6 +53,7 @@ type Data = {
   mine: Membership[];
   members: Membership[];
   students: StudentUser[];
+  people: StudentUser[];
   teaching: ClassTeaching[];
 };
 const EMPTY: Data = {
@@ -63,6 +65,7 @@ const EMPTY: Data = {
   mine: [],
   members: [],
   students: [],
+  people: [],
   teaching: [],
 };
 
@@ -77,8 +80,10 @@ function Sqc() {
   const [d, setD] = useState<Data>(() => cachedSqcData ?? EMPTY);
   const [state, setState] = useState<"loading" | "ok" | "error">(() => (cachedSqcData ? "ok" : "loading"));
   const [error, setError] = useState("");
+  const search = Route.useSearch();
   const [tab, setTab] = useState<T>("list");
   const [autoTabSet, setAutoTabSet] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(search.pending === "1");
   const [editing, setEditing] = useState<Report | null>(null);
   const [setupLoaded, setSetupLoaded] = useState(false);
 
@@ -119,6 +124,7 @@ function Sqc() {
       teaching: sjRes.ok ? sjRes.data : [],
       members: cachedSqcData?.members ?? [],
       students: cachedSqcData?.students ?? [],
+      people: cachedSqcData?.people ?? [],
     };
 
     cachedSqcData = nextData;
@@ -157,6 +163,7 @@ function Sqc() {
         const updated = {
           ...prev,
           members: mRes.ok ? mRes.data : prev.members,
+          people: uRes && uRes.ok ? uRes.users.map((x) => ({ id: x.id, name: x.name, login: x.login })) : prev.people,
           students:
             uRes && uRes.ok
               ? uRes.users
@@ -185,11 +192,12 @@ function Sqc() {
   if (admin) tabs.push(["setup", "Setup"]);
   // Staff and class representatives land on "New record" first; the Reports list stays one tap away.
   useEffect(() => {
-    if (!autoTabSet && (admin || isRep)) {
+    if (!autoTabSet && (admin || isRep) && search.pending !== "1") {
       setTab("new");
       setAutoTabSet(true);
     }
-  }, [admin, isRep, autoTabSet]);
+  }, [admin, isRep, autoTabSet, search.pending]);
+
 
   return (
     <Page
@@ -264,6 +272,7 @@ function Sqc() {
                   />
                 ) : (
                   <ReportList
+                    pendingOnly={pendingOnly}
                     rows={d.reports}
                     classes={d.classes}
                     periods={d.periods}
@@ -284,6 +293,7 @@ function Sqc() {
                   periods={d.periods.filter((p) => !p.class_id)}
                   members={d.members}
                   students={d.students}
+                  people={d.people}
                   onChanged={() => {
                     setSetupLoaded(false);
                     void load();
