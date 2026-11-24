@@ -1,3 +1,4 @@
+import { DeviceBackup } from "@/components/app/DeviceBackup";
 import { ExistingActionsMenu } from "@/components/app/RowActions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -148,6 +149,7 @@ function Account() {
               </p>
             </section>
 
+            <DeviceBackup />
             {isStaff(c.roles) && listUnsaved(c.userId).length > 0 && (
               <section className="panel md:col-span-2">
                 <h2 className="mb-1 text-lg font-bold">Unsaved backup copies on this device</h2>
