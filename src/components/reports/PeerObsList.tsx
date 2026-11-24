@@ -7,6 +7,7 @@ export function PeerObsList({ match }: { match: (date: string) => boolean }) {
   const { profile } = useTeacher();
   const [given, setGiven] = useState<PeerObservation[]>([]);
   const [received, setReceived] = useState<PeerObservation[]>([]);
+  const [printIt, setPrintIt] = useState(true);
 
   useEffect(() => {
     if (!profile) return;
@@ -45,6 +46,11 @@ export function PeerObsList({ match }: { match: (date: string) => boolean }) {
 
   return (
     <div className="mt-4 space-y-4">
+      <label className="no-print flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={printIt} onChange={(e) => setPrintIt(e.target.checked)} />
+        प्रिन्टमा देखाउने · Show in print
+      </label>
+      <div className={printIt ? "" : "no-print"}>
       <div>
         <h3 className="mb-1 font-bold">मैले गरेको peer observation · Observations I conducted</h3>
         {table(g, (o) => o.teacherName, "शिक्षक (Observed teacher)")}
@@ -52,6 +58,7 @@ export function PeerObsList({ match }: { match: (date: string) => boolean }) {
       <div>
         <h3 className="mb-1 font-bold">मलाई गरिएको peer observation · Observations on me</h3>
         {table(r, (o) => o.observerName, "अवलोकनकर्ता (Observer)")}
+      </div>
       </div>
     </div>
   );

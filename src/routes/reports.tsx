@@ -103,7 +103,6 @@ function Monthly() {
   return (
     <>
       <SubmitBar kind="monthly" periodKey={month} summary={{ lh: data.diary.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + (e.lh || 0), 0), entries: data.diary.filter((e) => e.date.startsWith(month)).length }} />
-      <PeerObsList match={(x) => x.startsWith(month)} />
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
@@ -232,6 +231,7 @@ function Monthly() {
         <p className="mt-3 text-sm">
           <b>Additional:</b> {other.map((a) => `${a.title} (${a.category})`).join("; ") || "—"}
         </p>
+        <PeerObsList match={(x) => x.startsWith(month)} />
         <Signatures
           roles={[
             ["Submitted by", `${profile!.name}, ${profile!.designation}`],
@@ -252,7 +252,6 @@ function Daily() {
   return (
     <>
       <SubmitBar kind="daily" periodKey={d} summary={{ lh: es.reduce((a, e) => a + (e.lh || 0), 0), entries: es.length, activities: acts.length }} />
-      <PeerObsList match={(x) => x === d} />
       <div className="no-print mb-3 w-80">
         <BsDate value={d} onChange={setD} />
       </div>
@@ -329,6 +328,7 @@ function Daily() {
             </ul>
           </>
         )}
+        <PeerObsList match={(x) => x === d} />
         <Signatures roles={[["Teacher", profile!.name], ["Head of Department", profile!.hod]]} />
       </section>
     </>
