@@ -106,7 +106,7 @@ function Monthly() {
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
-      <section className="panel overflow-x-auto">
+      <section className="panel overflow-x-auto print-scroll-reset">
         <PrintHead
           title={
             <>
