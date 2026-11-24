@@ -1,5 +1,5 @@
 import { RowActions, ExistingActionsMenu } from "@/components/app/RowActions";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PrintBtn } from "@/components/app/ui";
 import { PeriodPicker, defaultSpan, spanRange, type Span } from "@/components/sqc/PeriodPicker";
 import { fmtBs, todayBs } from "@/lib/bs";
@@ -22,6 +22,10 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
   const list = useMemo(() => filterReports(rows, filters, classes), [rows, f, span, classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const teacherNames = useMemo(() => [...new Map(rows.map((r) => [r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name])).entries()], [rows]);
   const chosen = rows.find((r) => r.id === sel) ?? null;
+  // When a report is opened, bring its detail into view so the teacher does not have to scroll to find it.
+  useEffect(() => {
+    if (sel) document.getElementById("sqc-report-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [sel]);
   const removeRow = async (r: Report) => { if (!confirm("Do you want to permanently delete this report?")) return; const x = await deleteReport(r.id); if (!x.ok) alert(x.error); else { setSel(null); onChanged(); } };
   const menu = (r: Report) => <RowActions onView={() => setSel(r.id)} onEdit={canEdit && r.status === "Submitted" ? () => onEdit(r) : undefined} onDelete={admin ? () => void removeRow(r) : undefined} />;
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
@@ -81,7 +85,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
         {!list.length && <p className="text-sm text-muted-foreground">No reports match.</p>}
       </div>
 
-      {chosen && <Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={canEdit} onEdit={onEdit} onChanged={() => { setSel(null); onChanged(); }} />}
+      {chosen && <div id="sqc-report-detail" className="scroll-mt-24"><Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={canEdit} onEdit={onEdit} onChanged={() => { setSel(null); onChanged(); }} /></div>}
     </div>
   );
 }

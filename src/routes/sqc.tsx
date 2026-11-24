@@ -279,7 +279,7 @@ function Sqc() {
                     actions={d.actions}
                     admin={admin}
                     canEdit={admin || isRep}
-                    onEdit={setEditing}
+                    onEdit={(r) => { setEditing(r); setTab("new"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                     onChanged={() => {
                       setSetupLoaded(false);
                       void load();
