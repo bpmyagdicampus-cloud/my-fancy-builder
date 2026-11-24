@@ -5,7 +5,7 @@ export type Status = (typeof STATUSES)[number];
 export const STATUS_NE: Record<Status, string> = { Submitted: "पेस भएको", "Under Review": "समीक्षामा", "In Progress": "प्रक्रियामा", Resolved: "समाधान भएको" };
 
 export type SqcClass = { id: string; name: string; section: string };
-export type Period = { period_no: number; start_time: string; end_time: string; class_id?: string };
+export type Period = { period_no: number; start_time: string; end_time: string; class_id?: string; is_active?: boolean };
 export type Action = { id: string; report_id: string; response: string; responsible: string; action_taken: string; resolved_on: string | null; status: Status; created_at: string };
 export type Report = {
   id: string; class_id: string; report_date: string; period_no: number;
@@ -53,6 +53,14 @@ export function validateReport(r: ReportDraft): string | null {
 export function periodFor(periods: Period[], period_no: number, classId?: string) {
   return periods.find((p) => p.period_no === period_no && !!p.class_id && p.class_id === classId)
     ?? periods.find((p) => p.period_no === period_no && !p.class_id);
+}
+
+/** Periods a class really has: its own rows (or the global ones), without the periods the class has removed. */
+export function periodsForClass(periods: Period[], classId?: string): Period[] {
+  const nums = [...new Set(periods.map((p) => p.period_no))].sort((a, b) => a - b);
+  return nums
+    .map((n) => periodFor(periods, n, classId))
+    .filter((p): p is Period => !!p && p.is_active !== false);
 }
 
 export function lateMinutes(r: Pick<Report, "held" | "arrival_time" | "period_no" | "class_id">, periods: Period[]) {

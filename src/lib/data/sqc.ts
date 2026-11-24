@@ -34,7 +34,9 @@ export const insertSqcAction = (a: Record<string, unknown>) => sb.from("sqc_acti
 
 // ---- class-wise period timings (table sqc_class_periods) ----
 export const selectSqcClassPeriods = () =>
-  sb.from("sqc_class_periods").select("class_id,period_no,start_time,end_time").order("period_no");
+  sb.from("sqc_class_periods").select("class_id,period_no,start_time,end_time,is_active").order("period_no");
 export const upsertSqcClassPeriod = (row: Record<string, unknown>) =>
   sb.from("sqc_class_periods").upsert(row, { onConflict: "class_id,period_no" });
 export const deleteSqcClassPeriods = (classId: string) => sb.from("sqc_class_periods").delete().eq("class_id", classId);
+export const deleteSqcClassPeriod = (classId: string, periodNo: number) =>
+  sb.from("sqc_class_periods").delete().eq("class_id", classId).eq("period_no", periodNo);

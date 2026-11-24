@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BsDate } from "@/components/app/ui";
 import { todayBs } from "@/lib/bs";
 import { saveReport, type ClassTeaching, type Teacher } from "@/lib/sqc-data";
-import { className, periodFor, combinedIssues, hhmm, validateReport, type Period, type Report, type ReportDraft, type SqcClass } from "@/lib/sqc";
+import { className, periodFor, periodsForClass, combinedIssues, hhmm, validateReport, type Period, type Report, type ReportDraft, type SqcClass } from "@/lib/sqc";
 import { Checkbox } from "@/components/ui/checkbox";
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 
@@ -47,7 +47,7 @@ export function ReportForm({ classes, teachers, periods, teaching = [], initial,
         <div><label className="lbl">Date · मिति</label><BsDate value={d.report_date ?? ""} onChange={(v) => set({ report_date: v })} /></div>
         <div><label className="lbl">Period · पिरियड {per && <span className="font-normal">({hhmm(per.start_time)}–{hhmm(per.end_time)})</span>}</label>
           <select className="field" value={d.period_no ?? 1} onChange={(e) => set({ period_no: Number(e.target.value) })}>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+            {(periodsForClass(periods, d.class_id).length ? periodsForClass(periods, d.class_id).map((p) => p.period_no) : Array.from({ length: 12 }, (_, i) => i + 1)).map((n) => <option key={n} value={n}>{n}</option>)}
           </select></div>
         <div><label className="lbl">Subject · विषय</label>
           {subjects.length ? (
