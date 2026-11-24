@@ -22,6 +22,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
   const list = useMemo(() => filterReports(rows, filters, classes), [rows, f, span, classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const teacherNames = useMemo(() => [...new Map(rows.map((r) => [r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name])).entries()], [rows]);
   const chosen = rows.find((r) => r.id === sel) ?? null;
+  const [showList, setShowList] = useState(false);
   // When a report is opened, bring its detail into view so the teacher does not have to scroll to find it.
   useEffect(() => {
     if (sel) document.getElementById("sqc-report-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -49,6 +50,8 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
 
       {/* wide screens and print: table */}
       <div className="hidden overflow-x-auto md:block print:block">
+        <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />सूची देखाउने · Show list</label>
+        {showList && (
         <table className="rtable">
           <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>कक्षा समय · Class time</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print"></th></tr></thead>
           <tbody>
@@ -71,6 +74,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
             {!list.length && <tr><td colSpan={10} className="text-muted-foreground">No reports match.</td></tr>}
           </tbody>
         </table>
+        )}
       </div>
       {/* phones: cards */}
       <div className="space-y-2 md:hidden print:hidden">

@@ -52,6 +52,7 @@ function DiaryPage() {
   const [searchQ, setSearchQ] = useState("");
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   const [editingCount, setEditingCount] = useState<"total" | "present" | "absent" | null>(null);
+  const [showList, setShowList] = useState(false);
   const [manualCount, setManualCount] = useState(false);
 
   if (!profile) return <NeedProfile />;
@@ -560,6 +561,10 @@ function DiaryPage() {
           <h2 className="text-lg font-bold">
             Entries ({list.length})
           </h2>
+          <label className="flex items-center gap-1 text-xs font-semibold">
+            <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
+            सूची देखाउने · Show list
+          </label>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -573,6 +578,7 @@ function DiaryPage() {
             </div>
           </div>
         </div>
+        {showList && (
         <ul className="divide-y divide-border/70">
           {list.map((d) => {
             const c = data.classes.find((x) => x.id === d.classId);
@@ -626,6 +632,7 @@ function DiaryPage() {
             </li>
           )}
         </ul>
+        )}
       </section>
     </Page>
   );
