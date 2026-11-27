@@ -4,6 +4,7 @@ import { useCloud } from "@/lib/cloud";
 import { adminListUsers, type AdminUser, type Result } from "@/lib/admin.functions";
 import * as C from "@/lib/campus";
 import type { R } from "@/lib/sqc-data";
+import { supabase } from "@/integrations/supabase/client";
 
 type Act = <X>(p: Promise<R<X>>, ok?: string) => Promise<boolean>;
 
@@ -12,6 +13,30 @@ type Act = <X>(p: Promise<R<X>>, ok?: string) => Promise<boolean>;
  * Everyone signed in can LOOK; only the administrator (and a department head, for their own
  * department's classes and students) can change. The database enforces this too.
  */
+/** Teacher list for the department-head picker. Tries the server function first; if that fails, reads the same list from the database. */
+async function loadStaffUsers(): Promise<{ ok: true; users: AdminUser[] } | { ok: false; error: string }> {
+  try {
+    const u = (await (adminListUsers as any)({ data: {} })) as Result<{ users: AdminUser[] }>;
+    if (u.ok) return { ok: true, users: u.users.filter((x) => x.roles.includes("teacher") || x.roles.includes("admin")) };
+  } catch { /* fall back below */ }
+  const sb = supabase as any;
+  const [roles, profs] = await Promise.all([
+    sb.from("user_roles").select("user_id,role"),
+    sb.from("profiles").select("id,name,designation,dept"),
+  ]);
+  const err = roles.error || profs.error;
+  if (err) return { ok: false, error: `शिक्षक सूची लोड हुन सकेन · Could not load teachers: ${err.message}` };
+  const byUser = new Map<string, string[]>();
+  for (const r of roles.data ?? []) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r.role]);
+  const users = (profs.data ?? [])
+    .filter((p: any) => { const rs = byUser.get(p.id) ?? []; return rs.includes("teacher") || rs.includes("admin"); })
+    .map((p: any) => ({
+      id: p.id, login: "", name: p.name ?? "", designation: p.designation ?? "", dept: p.dept ?? "",
+      roles: byUser.get(p.id) ?? [], disabled: false, lastSignIn: null,
+    }) as AdminUser);
+  return { ok: true, users };
+}
+
 export function CampusSetup() {
   const cl = useCloud();
   const admin = cl.roles.includes("admin");
@@ -26,12 +51,12 @@ export function CampusSetup() {
     if (r.ok) { setD(r.data); setErr(""); } else setErr(r.error);
   }, []);
   useEffect(() => { if (cl.status === "ready" && cl.userId) void load(); }, [cl.status, cl.userId, load]);
-  useEffect(() => {
-    if (!admin) return;
-    (async () => {
-      try { const u = (await (adminListUsers as any)({ data: {} })) as Result<{ users: AdminUser[] }>; if (u.ok) setUsers(u.users.filter((x) => x.roles.includes("teacher") || x.roles.includes("admin"))); } catch { /* ignore */ }
-    })();
-  }, [admin]);
+  const [usersErr, setUsersErr] = useState("");
+  const reloadUsers = useCallback(async () => {
+    const r = await loadStaffUsers();
+    if ("users" in r) { setUsers(r.users); setUsersErr(""); } else setUsersErr(r.error);
+  }, []);
+  useEffect(() => { if (admin) void reloadUsers(); }, [admin, reloadUsers]);
 
   const act: Act = async (p, ok = "Saved.") => {
     const r = await p;
@@ -72,7 +97,7 @@ export function CampusSetup() {
               <button className="btn-danger" onClick={() => { if (confirm(`Do you want to permanently delete the department "${curDept.name}"? (Only possible when it has no classes.)`)) void act(C.deleteDepartment(curDept.id), "Deleted.").then((ok) => ok && setDept("")); }}>Remove</button>
             </>}
           </div>
-          <Heads d={d} dept={curDept} users={users} admin={admin} act={act} />
+          <Heads usersErr={usersErr} onRetry={reloadUsers} d={d} dept={curDept} users={users} admin={admin} act={act} />
 
           <h4 className="mb-2 mt-4 font-semibold">Classes in this department</h4>
           <div className="flex flex-wrap gap-2">
@@ -132,10 +157,12 @@ function Institution({ d, admin, act }: { d: C.CampusData; admin: boolean; act: 
   );
 }
 
-function Heads({ d, dept, users, admin, act }: { d: C.CampusData; dept: C.Department; users: AdminUser[]; admin: boolean; act: Act }) {
+function Heads({ d, dept, users, admin, act, usersErr, onRetry }: { d: C.CampusData; dept: C.Department; users: AdminUser[]; admin: boolean; act: Act; usersErr: string; onRetry: () => void }) {
+  const [pick, setPick] = useState("");
   const heads = d.heads.filter((h) => h.department_id === dept.id);
   const free = users.filter((u) => !heads.some((h) => h.user_id === u.id));
   const nameOf = (id: string) => { const u = users.find((y) => y.id === id); return u ? (u.name || u.login) : "Department head"; };
+  const add = async () => { if (pick && await act(C.setHead(pick, dept.id, true), "Department head appointed.")) setPick(""); };
   return (
     <div className="text-sm">
       <span className="text-muted-foreground">Department head: </span>
@@ -143,10 +170,14 @@ function Heads({ d, dept, users, admin, act }: { d: C.CampusData; dept: C.Depart
         <span key={h.user_id} className="chip mr-1">{nameOf(h.user_id)}{admin && <button className="ml-1" title="Remove" onClick={() => confirm("Do you want to permanently remove this department head?") && void act(C.setHead(h.user_id, dept.id, false), "Head removed.")}>×</button>}</span>
       )) : <span className="text-muted-foreground">not appointed</span>}
       {admin && (
-        <select className="field mt-2 !w-64" value="" onChange={(e) => e.target.value && void act(C.setHead(e.target.value, dept.id, true), "Department head appointed.")}>
-          <option value="">+ Appoint a teacher as head…</option>
-          {free.map((u) => <option key={u.id} value={u.id}>{u.name || u.login}</option>)}
-        </select>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select className="field !w-64" value={pick} onChange={(e) => setPick(e.target.value)} disabled={!free.length}>
+            <option value="">{free.length ? "+ शिक्षक छान्नुहोस् · Select a teacher" : "छान्न मिल्ने शिक्षक छैनन्"}</option>
+            {free.map((u) => <option key={u.id} value={u.id}>{u.name || u.login}</option>)}
+          </select>
+          <button type="button" className="btn" disabled={!pick} onClick={() => void add()}>Add head · प्रमुख थप्नुहोस्</button>
+          {usersErr && <span className="text-xs text-destructive">{usersErr} <button type="button" className="underline" onClick={onRetry}>पुनः प्रयास · Retry</button></span>}
+        </div>
       )}
     </div>
   );

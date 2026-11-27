@@ -1,5 +1,6 @@
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { looksLikeSameEvent } from "@/lib/events";
 import { useCallback, useEffect, useState } from "react";
 import { Page, Tabs, FormFields, Collection, Dt, NeedProfile, BsDate, type Field } from "@/components/app/ui";
 import { mutate, updateData, uid, useTeacher, studentsOf, type Cls } from "@/lib/store";
@@ -201,6 +202,12 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
       })),
   ].sort((a, b) => a.from.localeCompare(b.from));
 
+  // Events with the same dates and almost the same title (usually a spelling slip, e.g. Christmas / Cristmas).
+  const similarNotes: string[] = [];
+  allEvents.forEach((a, i) => allEvents.slice(i + 1).forEach((b) => {
+    if (a.title.trim() !== b.title.trim() && looksLikeSameEvent(a, b)) similarNotes.push(`“${a.title}” / “${b.title}”`);
+  }));
+
   const eventRef = useEditScroll(edEvent);
   const saveEvent = async () => {
     if (!confirmEditedSave(edEvent?.id)) return;
@@ -241,15 +248,21 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
     await loadData();
   };
 
-  const deleteEvent = async (id: string, isCloud: boolean) => {
+  const deleteEvent = async (ev: { id: string; title: string; from: string; to: string; isCloud: boolean }) => {
     if (!confirm("Delete this calendar event?")) return;
-    if (isCloud) await D.deleteCampusAnnualEvent(id);
+    if (ev.isCloud) {
+      const r = await D.deleteCampusAnnualEvent(ev.id);
+      if (!r.ok) {
+        setNote(`हटाउन सकिएन · Could not delete (campus calendar changes are for the administrator only): ${r.error}`);
+        return;
+      }
+    }
+    // Remove this device's copies of the same event too, otherwise Home keeps showing them.
     updateData((d) => {
-      const idx = d.cal.findIndex((x) => x.id === id);
-      if (idx >= 0) d.cal.splice(idx, 1);
+      d.cal = d.cal.filter((x) => x.id !== ev.id && !looksLikeSameEvent(x, ev));
     });
     await loadData();
-    setNote("Event deleted · कार्यक्रम हटाइयो।");
+    setNote(ev.isCloud ? "Event deleted · कार्यक्रम हटाइयो।" : "Event deleted on this device · यस डिभाइसबाट हटाइयो।");
   };
 
   return (
@@ -423,6 +436,11 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
         </div>
       )}
 
+      {similarNotes.length > 0 && (
+        <p className="mb-2 rounded-md border border-amber-500 p-2 text-xs">
+          मिल्दाजुल्दा नाम भएका कार्यक्रम (हिज्जे फरक हुन सक्छ): {similarNotes.join(", ")} — गलत भएको एउटा हटाउनुहोस्।
+        </p>
+      )}
       {/* Events List */}
       <ul className="divide-y divide-border text-sm">
         {allEvents.map((e) => (
@@ -445,7 +463,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
                 {e.desc && ` · ${e.desc}`}
               </div>
             </div>
-            <RowActions onView={() => setViewedEvent(e)} onEdit={canEdit ? () => setEdEvent({ id: e.id, title: e.title, type: e.type, from: e.from, to: e.to, desc: e.desc }) : undefined} onDelete={canEdit ? () => void deleteEvent(e.id, e.isCloud) : undefined} />
+            <RowActions onView={() => setViewedEvent(e)} onEdit={canEdit ? () => setEdEvent({ id: e.id, title: e.title, type: e.type, from: e.from, to: e.to, desc: e.desc }) : undefined} onDelete={canEdit ? () => void deleteEvent(e) : undefined} />
           </li>
         ))}
         {!allEvents.length && (

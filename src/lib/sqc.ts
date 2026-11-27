@@ -76,12 +76,13 @@ export function durationMinutes(r: Pick<Report, "held" | "arrival_time" | "depar
   return a === null || d === null || d < a ? null : d - a;
 }
 
-export type Filters = { classId?: string; teacherId?: string; from?: string; to?: string; period?: number; status?: string; q?: string; held?: "yes" | "no" | "" };
+export type Filters = { classId?: string; teacherId?: string; subject?: string; from?: string; to?: string; period?: number; status?: string; q?: string; held?: "yes" | "no" | "" };
 export function filterReports(rows: Report[], f: Filters, classes: SqcClass[] = []) {
   const q = (f.q ?? "").trim().toLowerCase();
   return rows.filter((r) => {
     if (f.classId && r.class_id !== f.classId) return false;
     if (f.teacherId && r.teacher_id !== f.teacherId) return false;
+    if (f.subject && (r.subject ?? "").trim() !== f.subject) return false;
     if (f.from && r.report_date < f.from) return false;
     if (f.to && r.report_date > f.to) return false;
     if (f.period && r.period_no !== f.period) return false;
@@ -99,21 +100,21 @@ export function filterReports(rows: Report[], f: Filters, classes: SqcClass[] = 
 /** First/last day key of a BS month "2083-05" for range filters (string comparison works). */
 export const monthRange = (ym: string) => ({ from: `${ym}-00`, to: `${ym}-99` });
 
-export type Row = { key: string; name: string; reports: number; held: number; notHeld: number; late: number; lateMin: number; timed: number; durationMin: number; withIssues: number };
-export type Summary = { total: number; held: number; notHeld: number; byStatus: Record<Status, number>; late: number; avgLate: number | null; avgDuration: number | null; withIssues: number; byClass: Row[]; byTeacher: Row[] };
+export type Row = { key: string; name: string; reports: number; held: number; notHeld: number; late: number; lateMin: number; timed: number; durationMin: number; durN: number; withIssues: number };
+export type Summary = { total: number; held: number; notHeld: number; byStatus: Record<Status, number>; late: number; avgLate: number | null; avgDuration: number | null; withIssues: number; byClass: Row[]; byTeacher: Row[]; bySubject: Row[] };
 
 const hasIssue = (r: Report) => [r.issues, r.facilities, r.requests, r.suggestions].some((s) => (s ?? "").trim());
 function bump(map: Map<string, Row>, key: string, name: string, r: Report, periods: Period[]) {
-  const row = map.get(key) ?? { key, name, reports: 0, held: 0, notHeld: 0, late: 0, lateMin: 0, timed: 0, durationMin: 0, withIssues: 0 };
+  const row = map.get(key) ?? { key, name, reports: 0, held: 0, notHeld: 0, late: 0, lateMin: 0, timed: 0, durationMin: 0, durN: 0, withIssues: 0 };
   row.reports++; r.held ? row.held++ : row.notHeld++;
   const l = lateMinutes(r, periods); if (l !== null) { row.timed++; if (l > 0) { row.late++; row.lateMin += l; } }
-  const d = durationMinutes(r); if (d !== null) row.durationMin += d;
+  const d = durationMinutes(r); if (d !== null) { row.durationMin += d; row.durN++; }
   if (hasIssue(r)) row.withIssues++;
   map.set(key, row);
 }
 export function summarize(rows: Report[], periods: Period[], classes: SqcClass[]): Summary {
   const byStatus = { Submitted: 0, "Under Review": 0, "In Progress": 0, Resolved: 0 } as Record<Status, number>;
-  const cls = new Map<string, Row>(), tea = new Map<string, Row>();
+  const cls = new Map<string, Row>(), tea = new Map<string, Row>(), sub = new Map<string, Row>();
   let late = 0, lateSum = 0, lateN = 0, durSum = 0, durN = 0, issues = 0, held = 0;
   for (const r of rows) {
     byStatus[r.status]++;
@@ -123,7 +124,9 @@ export function summarize(rows: Report[], periods: Period[], classes: SqcClass[]
     if (hasIssue(r)) issues++;
     bump(cls, r.class_id, className(classes.find((c) => c.id === r.class_id)), r, periods);
     bump(tea, r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name || "—", r, periods);
+    const subj = (r.subject ?? "").trim() || "—";
+    bump(sub, subj, subj, r, periods);
   }
   const sort = (m: Map<string, Row>) => [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
-  return { total: rows.length, held, notHeld: rows.length - held, byStatus, late, avgLate: lateN ? lateSum / lateN : null, avgDuration: durN ? durSum / durN : null, withIssues: issues, byClass: sort(cls), byTeacher: sort(tea) };
+  return { total: rows.length, held, notHeld: rows.length - held, byStatus, late, avgLate: lateN ? lateSum / lateN : null, avgDuration: durN ? durSum / durN : null, withIssues: issues, byClass: sort(cls), byTeacher: sort(tea), bySubject: sort(sub) };
 }

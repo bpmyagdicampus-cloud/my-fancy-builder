@@ -1,5 +1,6 @@
 import { RowActions, ExistingActionsMenu } from "@/components/app/RowActions";
-import { useEffect, useMemo, useState } from "react";
+import { EntryDetails } from "@/components/app/EntryDetails";
+import { useMemo, useState } from "react";
 import { PrintBtn } from "@/components/app/ui";
 import { PeriodPicker, defaultSpan, spanRange, type Span } from "@/components/sqc/PeriodPicker";
 import { fmtBs, todayBs } from "@/lib/bs";
@@ -22,11 +23,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
   const list = useMemo(() => filterReports(rows, filters, classes), [rows, f, span, classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const teacherNames = useMemo(() => [...new Map(rows.map((r) => [r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name])).entries()], [rows]);
   const chosen = rows.find((r) => r.id === sel) ?? null;
-  const [showList, setShowList] = useState(false);
-  // When a report is opened, bring its detail into view so the teacher does not have to scroll to find it.
-  useEffect(() => {
-    if (sel) document.getElementById("sqc-report-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [sel]);
+  const [showList, setShowList] = useState(true);
   const removeRow = async (r: Report) => { if (!confirm("Do you want to permanently delete this report?")) return; const x = await deleteReport(r.id); if (!x.ok) alert(x.error); else { setSel(null); onChanged(); } };
   const menu = (r: Report) => <RowActions onView={() => setSel(r.id)} onEdit={canEdit && r.status === "Submitted" ? () => onEdit(r) : undefined} onDelete={admin ? () => void removeRow(r) : undefined} />;
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
@@ -53,7 +50,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
         <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />सूची देखाउने · Show list</label>
         {showList && (
         <table className="rtable">
-          <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>कक्षा समय · Class time</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print"></th></tr></thead>
+          <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>कक्षा समय · Class time</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print">रिपोर्ट · Report</th><th className="no-print"></th></tr></thead>
           <tbody>
             {list.map((r) => {
               const late = lateMinutes(r, periods);
@@ -67,11 +64,12 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
                   <td>{late === null ? "—" : late > 0 ? fmtMin(late) : "on time"}</td>
                   <td>{short([r.issues, r.facilities, r.requests, r.suggestions].filter(Boolean).join(" | "), 80) || "—"}</td>
                   <td><Chip s={r.status} />{admin && isHomeRequest(r) && <div className="mt-1 animate-pulse text-xs font-extrabold text-red-600">● जवाफ बाँकी · Respond</div>}</td>
+                  <td className="no-print"><button type="button" className="btn-soft !py-1 text-xs" onClick={() => setSel(r.id)}>रिपोर्ट हेर्नुहोस्</button></td>
                   <td className="no-print">{menu(r)}</td>
                 </tr>
               );
             })}
-            {!list.length && <tr><td colSpan={10} className="text-muted-foreground">No reports match.</td></tr>}
+            {!list.length && <tr><td colSpan={11} className="text-muted-foreground">No reports match.</td></tr>}
           </tbody>
         </table>
         )}
@@ -89,7 +87,11 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
         {!list.length && <p className="text-sm text-muted-foreground">No reports match.</p>}
       </div>
 
-      {chosen && <div id="sqc-report-detail" className="scroll-mt-24"><Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={canEdit} onEdit={onEdit} onChanged={() => { setSel(null); onChanged(); }} /></div>}
+      {chosen && (
+        <EntryDetails title={`${className(classes.find((c) => c.id === chosen.class_id))} · ${fmtBs(chosen.report_date)} · P${chosen.period_no}`} open onClose={() => setSel(null)}>
+          <Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={canEdit} onEdit={(x) => { setSel(null); onEdit(x); }} onChanged={() => { setSel(null); onChanged(); }} />
+        </EntryDetails>
+      )}
     </div>
   );
 }

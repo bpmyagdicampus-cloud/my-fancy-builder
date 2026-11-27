@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useTeacher, studentsOf } from "@/lib/store";
+import { useTeacher, studentsOf, updateData, uid } from "@/lib/store";
+import { looksLikeSameEvent } from "@/lib/events";
 import { todayBs, fmtBs, inRange } from "@/lib/bs";
 import { pct, totalLhDone } from "@/lib/progress";
 import { ACT_CATS } from "@/lib/constants";
@@ -34,6 +35,16 @@ function Home() {
   const [calFilter, setCalFilter] = useState("");
   const [showAllYear, setShowAllYear] = useState(false);
   const today = todayBs();
+  const [spOpen, setSpOpen] = useState(false);
+  const [spTitle, setSpTitle] = useState("");
+  /** Saves today's special event on this device's calendar (data.cal), so the calendar shows it too. */
+  const saveSpecial = () => {
+    const t = spTitle.trim();
+    if (!t) return;
+    updateData((d) => { d.cal.push({ id: uid(), type: "Event", title: t, from: today, to: today }); });
+    setSpTitle("");
+    setSpOpen(false);
+  };
 
   const admin = cl.roles.includes("admin");
   const headDepts = lk.heads.filter((h) => h.user_id === cl.userId).map((h) => h.department_id);
@@ -205,6 +216,29 @@ function Home() {
                 <span className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
                   कार्यक्रम: छैन
                 </span>
+              )}
+              {!todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && !spOpen && (
+                <button
+                  type="button"
+                  className="rounded-full border border-primary px-2.5 py-0.5 text-xs font-bold text-primary"
+                  onClick={() => setSpOpen(true)}
+                >
+                  + आजको विशेष कार्यक्रम
+                </button>
+              )}
+              {spOpen && (
+                <div className="flex w-full flex-wrap items-center gap-1.5">
+                  <input
+                    className="field !w-64 !py-1 text-sm"
+                    placeholder="आजको कार्यक्रमको नाम"
+                    value={spTitle}
+                    autoFocus
+                    onChange={(e) => setSpTitle(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") saveSpecial(); }}
+                  />
+                  <button type="button" className="btn !py-1 text-xs" disabled={!spTitle.trim()} onClick={saveSpecial}>सेभ · Save</button>
+                  <button type="button" className="btn-soft !py-1 text-xs" onClick={() => { setSpOpen(false); setSpTitle(""); }}>रद्द · Cancel</button>
+                </div>
               )}
             </div>
           </div>
