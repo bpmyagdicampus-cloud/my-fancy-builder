@@ -47,7 +47,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
 
       {/* wide screens and print: table */}
       <div className="hidden overflow-x-auto md:block print:block">
-        <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />सूची देखाउने · Show list</label>
+        <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />Show list</label>
         {showList && (
         <table className="rtable">
           <thead><tr><th>Date</th><th>P</th><th>Class</th><th>Teacher · subject</th><th>Held</th><th>Arrive–leave</th><th>कक्षा समय · Class time</th><th>Late</th><th>Issues / requests</th><th>Status</th><th className="no-print">रिपोर्ट · Report</th><th className="no-print"></th></tr></thead>

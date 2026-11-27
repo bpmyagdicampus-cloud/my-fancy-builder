@@ -51,11 +51,11 @@ describe("Saved entry viewing", () => {
     render(<Collection {...props} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save · सुरक्षित गर्नुहोस्" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(update).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue("Full teaching details")).toBeVisible();
     confirmation.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Save · सुरक्षित गर्नुहोस्" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(update).toHaveBeenCalledOnce();
     confirmation.mockRestore();
   });

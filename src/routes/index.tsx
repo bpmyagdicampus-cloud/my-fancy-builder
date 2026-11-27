@@ -208,36 +208,32 @@ function Home() {
                       isHol ? "bg-red-600" : "bg-blue-600"
                     }`}
                   >
-                    {e.title} ({e.type})
+                    {e.type === "Event" ? `आजको विशेष कार्यक्रम: ${e.title}` : `${e.title} (${e.type})`}
                   </span>
                 );
               })}
-              {!todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && (
-                <span className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
-                  कार्यक्रम: छैन
-                </span>
-              )}
               {!todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && !spOpen && (
                 <button
                   type="button"
-                  className="rounded-full border border-primary px-2.5 py-0.5 text-xs font-bold text-primary"
+                  title="आजको विशेष कार्यक्रम थप्न थिच्नुहोस्"
+                  className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm hover:bg-slate-600"
                   onClick={() => setSpOpen(true)}
                 >
-                  + आजको विशेष कार्यक्रम
+                  आजको विशेष कार्यक्रम: छैन
                 </button>
               )}
               {spOpen && (
                 <div className="flex w-full flex-wrap items-center gap-1.5">
                   <input
                     className="field !w-64 !py-1 text-sm"
-                    placeholder="आजको कार्यक्रमको नाम"
+                    placeholder="आजको विशेष कार्यक्रमको नाम"
                     value={spTitle}
                     autoFocus
                     onChange={(e) => setSpTitle(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") saveSpecial(); }}
                   />
-                  <button type="button" className="btn !py-1 text-xs" disabled={!spTitle.trim()} onClick={saveSpecial}>सेभ · Save</button>
-                  <button type="button" className="btn-soft !py-1 text-xs" onClick={() => { setSpOpen(false); setSpTitle(""); }}>रद्द · Cancel</button>
+                  <button type="button" className="btn !py-1 text-xs" disabled={!spTitle.trim()} onClick={saveSpecial}>Save</button>
+                  <button type="button" className="btn-soft !py-1 text-xs" onClick={() => { setSpOpen(false); setSpTitle(""); }}>Cancel</button>
                 </div>
               )}
             </div>

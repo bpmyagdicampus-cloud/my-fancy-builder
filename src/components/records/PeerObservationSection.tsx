@@ -498,7 +498,7 @@ export function PeerObservationSection() {
                 type="submit"
                 className="btn btn-primary !px-5 font-bold"
               >
-                फाराम सुरक्षित गर्नुहोस् (Save Peer Observation)
+                Save Peer Observation
               </button>
             </div>
           </form>

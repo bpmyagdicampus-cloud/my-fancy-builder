@@ -444,7 +444,7 @@ export function ActivitiesTab({
           </div>
           <div className="mt-3 flex gap-2">
             <button className="btn" onClick={() => void saveFull()}>
-              Save · सुरक्षित गर्नुहोस्
+              Save
             </button>
             <button className="btn-soft" onClick={() => setEd(null)}>
               Cancel
@@ -536,7 +536,7 @@ export function ActivitiesTab({
           </div>
           <div className="mt-3 flex gap-2">
             <button className="btn" onClick={() => void saveProgress()}>
-              Save progress · प्रगति सुरक्षित गर्नुहोस्
+              Save progress
             </button>
             <button className="btn-soft" onClick={() => setProgEd(null)}>
               Cancel

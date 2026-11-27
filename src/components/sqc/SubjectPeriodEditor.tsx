@@ -46,7 +46,7 @@ export function ClassPeriodEditor({ classes, periods, onChanged }: { classes: Sq
         हरेक कक्षामा पिरियड संख्या फरक हुन सक्छ। अनावश्यक पिरियड हटाउन सकिन्छ (रिपोर्टमा देखिँदैन)। नराखिएको पिरियडमा सामान्य समय लागू हुन्छ।
       </p>
       <select className="field mb-3 !w-72" value={classId} onChange={(e) => { setClassId(e.target.value); setEdit(null); }}>
-        <option value="">— कक्षा छान्नुहोस् · Select class —</option>
+        <option value="">— Select class —</option>
         {classes.map((c) => (
           <option key={c.id} value={c.id}>{className(c)}</option>
         ))}

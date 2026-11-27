@@ -1,5 +1,6 @@
 import { PeerFeedbackReport } from "@/components/reports/PeerFeedbackReport";
 import { SubmitBar } from "@/components/reports/SubmitBar";
+import { EvalReport } from "@/components/records/EvalReport";
 import { PeerObsList } from "@/components/reports/PeerObsList";
 import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
@@ -464,6 +465,7 @@ function Student() {
           <Signatures roles={[["Subject Teacher"], ["Head of Department"]]} />
         </section>
       )}
+      {c && !sel && <div className="mt-4"><EvalReport classId={cls} /></div>}
     </>
   );
 }

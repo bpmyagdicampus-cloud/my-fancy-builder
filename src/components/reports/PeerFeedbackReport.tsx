@@ -241,7 +241,7 @@ export function PeerFeedbackReport() {
                       className="btn btn-primary !py-1.5 !px-3 text-xs whitespace-nowrap font-bold"
                       onClick={() => handleSaveAck(selectedObs)}
                     >
-                      प्रतिक्रिया सुरक्षित गर्नुहोस्
+                      Save
                     </button>
                   </div>
                 )}

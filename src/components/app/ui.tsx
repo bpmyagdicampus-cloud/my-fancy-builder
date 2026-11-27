@@ -228,7 +228,7 @@ export function ClassSelect({
   const closed = data.classes.filter((c) => c.closed && (!active || c.id === value));
   return (
     <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-      {all ? <option value="">All classes · सबै कक्षाहरू</option> : <option value="">— Select class · कक्षा छान्नुहोस् —</option>}
+      {all ? <option value="">All classes</option> : <option value="">— Select class —</option>}
       {open.map((c) => (
         <option key={c.id} value={c.id}>
           {c.name} · {c.subject}
@@ -476,7 +476,7 @@ export function Collection({
       {listToggle && (
         <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold">
           <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
-          सूची देखाउने · Show list
+          Show list
         </label>
       )}
       {ed && (
@@ -484,7 +484,7 @@ export function Collection({
           <FormFields fields={fields} value={ed} onChange={setEd} />
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn" onClick={save}>
-              Save · सुरक्षित गर्नुहोस्
+              Save
             </button>
             <button className="btn-soft" onClick={() => setEd(null)}>
               Cancel

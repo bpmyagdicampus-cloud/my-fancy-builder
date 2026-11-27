@@ -362,7 +362,7 @@ export function ClassCalendarTab({
             {isEditing && (
               <>
                 <button type="button" className="btn" onClick={() => void save()}>
-                  Save changes · सुरक्षित गर्नुहोस्
+                  Save changes
                 </button>
                 <button
                   type="button"

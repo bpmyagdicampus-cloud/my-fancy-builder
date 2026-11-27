@@ -427,7 +427,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
           </div>
           <div className="mt-3 flex gap-2">
             <button type="button" className="btn" onClick={() => void saveEvent()}>
-              Save · सुरक्षित गर्नुहोस्
+              Save
             </button>
             <button type="button" className="btn-soft" onClick={() => setEdEvent(null)}>
               Cancel
@@ -642,7 +642,7 @@ function TeacherDetailsSection() {
               <FormFields fields={PROFILE_FIELDS} value={editing} onChange={(v) => setEditing({ ...editing, ...v })} />
               <div className="mt-3 flex gap-2">
                 <button type="button" className="btn" onClick={() => void saveTeacher()}>
-                  Save · सुरक्षित गर्नुहोस्
+                  Save
                 </button>
                 <button type="button" className="btn-soft" onClick={() => setEditing(null)}>
                   Cancel

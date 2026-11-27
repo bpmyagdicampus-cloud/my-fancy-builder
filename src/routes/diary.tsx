@@ -53,6 +53,17 @@ function DiaryPage() {
   const [searchQ, setSearchQ] = useState("");
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   const [editingCount, setEditingCount] = useState<"total" | "present" | "absent" | null>(null);
+  /** Lecture hours of the selected unit: total, already taught (other entries + this one), remaining. */
+  const unitInfo = (() => {
+    if (!ed?.unitId || ed.notHeld) return null;
+    const u = data.units.find((x) => x.id === ed.unitId);
+    if (!u) return null;
+    const prior = data.diary
+      .filter((e) => e.unitId === u.id && e.id !== ed.id && !e.notHeld)
+      .reduce((t, e) => t + (Number(e.lh) || 0), 0);
+    const taught = prior + (Number(ed.lh) || 0);
+    return { total: u.lh, taught, remaining: Math.max(0, (Number(u.lh) || 0) - taught) };
+  })();
   const [showList, setShowList] = useState(false);
   const [manualCount, setManualCount] = useState(false);
 
@@ -257,7 +268,7 @@ function DiaryPage() {
               <label className="lbl">Lecture hours taught · घण्टी (LH)</label>
               <input
                 type="number"
-                className="field"
+                className="field !w-28"
                 value={ed.lh}
                 onChange={(e) => set({ lh: +e.target.value })}
               />
@@ -293,6 +304,12 @@ function DiaryPage() {
                     </option>
                   ))}
               </select>
+              {unitInfo && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Unit LH total: <b>{unitInfo.total}</b> · Taught: <b className="text-primary">{unitInfo.taught}</b> · Remaining:{" "}
+                  <b className={unitInfo.remaining === 0 ? "text-emerald-700" : "text-destructive"}>{unitInfo.remaining}</b>
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className="lbl">Topic taught · पढाएको शीर्षक / पाठ</label>
@@ -534,7 +551,7 @@ function DiaryPage() {
 
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={save}>
-              Save · सुरक्षित गर्नुहोस्
+              Save
             </button>
             <button className="btn-soft" onClick={() => setEd(null)}>
               Cancel
@@ -565,7 +582,7 @@ function DiaryPage() {
           </h2>
           <label className="flex items-center gap-1 text-xs font-semibold">
             <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
-            सूची देखाउने · Show list
+            Show list
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <input

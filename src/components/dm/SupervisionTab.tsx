@@ -961,7 +961,7 @@ export function SupervisionTab({
                     रद्द गर्नुहोस् (Cancel)
                   </button>
                   <button type="submit" className="btn btn-primary !px-5 font-bold">
-                    सुरक्षित गर्नुहोस् (Save Observation Log)
+                    Save Observation Log
                   </button>
                 </div>
               </form>
@@ -1470,7 +1470,7 @@ export function SupervisionTab({
                     रद्द गर्नुहोस्
                   </button>
                   <button type="submit" className="btn btn-primary font-bold">
-                    निर्णय सुरक्षित गर्नुहोस् (Save Minutes)
+                    Save Minutes
                   </button>
                 </div>
               </form>
