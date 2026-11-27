@@ -1208,3 +1208,35 @@ export async function setClassCalendarStatus(
 export async function deleteClassCalendar(id: string): Promise<R<boolean>> {
   return run(D.deleteClassCalendarRow(id), () => true);
 }
+
+export type RepProgress = {
+  teacher_name: string;
+  class_name: string;
+  subject: string;
+  code: string;
+  total_lh: number;
+  taught_lh: number;
+  pct: number;
+  classes_taken: number;
+};
+
+/** Teacher side: publish this teacher's course completion so the class representatives who may report on these subjects can see it. */
+export async function publishCourseProgress(rows: Omit<RepProgress, "teacher_name">[], teacherName: string): Promise<void> {
+  try {
+    await D.clearCourseProgress();
+    if (rows.length) await D.insertCourseProgress(rows.map((r) => ({ ...r, teacher_name: teacherName })));
+  } catch {
+    /* best effort: the representative's view stays as last published */
+  }
+}
+
+/** Representative side: only the classes whose subject and code this user may report on. */
+export async function loadRepCourseProgress(): Promise<RepProgress[]> {
+  try {
+    const { data, error } = await D.rpcRepCourseProgress();
+    if (error || !Array.isArray(data)) return [];
+    return data as RepProgress[];
+  } catch {
+    return [];
+  }
+}

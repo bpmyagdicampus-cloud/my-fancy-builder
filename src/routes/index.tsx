@@ -36,6 +36,31 @@ function HomeStaff() {
   const [calFilter, setCalFilter] = useState("");
   const [showAllYear, setShowAllYear] = useState(false);
   const today = todayBs();
+  // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
+  const progressSig = data.classes
+    .filter((c) => !c.closed)
+    .map((c) => `${c.name}|${c.subject}|${c.code}|${c.totalLh}|${totalLhDone(data.diary, c.id)}|${data.diary.filter((e) => e.classId === c.id).length}`)
+    .join(";");
+  useEffect(() => {
+    if (!profile || !progressSig) return;
+    const rows = data.classes
+      .filter((c) => !c.closed)
+      .map((c) => {
+        const done = totalLhDone(data.diary, c.id);
+        const total = Number(c.totalLh) || 0;
+        return {
+          class_name: c.name,
+          subject: c.subject || "",
+          code: c.code || "",
+          total_lh: total,
+          taught_lh: done,
+          pct: pct(done, total),
+          classes_taken: data.diary.filter((e) => e.classId === c.id).length,
+        };
+      });
+    void D.publishCourseProgress(rows, profile.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressSig, profile?.name]);
   const [spOpen, setSpOpen] = useState(false);
   const [spTitle, setSpTitle] = useState("");
   /** Saves today's special event on this device's calendar (data.cal), so the calendar shows it too. */

@@ -5,20 +5,22 @@ import { useCloud } from "@/lib/cloud";
 import * as D from "@/lib/dm";
 import { fmtBs, todayBs } from "@/lib/bs";
 
-/** Home for class representatives (student accounts). Same top/bottom navigation as teachers: Home, SQC, My account. */
+/** Home for class representatives (student accounts). Same navigation as teachers: Home, SQC, My account. */
 export function RepHome() {
   const c = useCloud();
   const today = todayBs();
   const [events, setEvents] = useState<D.CampusAnnualEvent[]>([]);
   const [special, setSpecial] = useState<{ id: string; title: string }[]>([]);
+  const [progress, setProgress] = useState<D.RepProgress[] | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void Promise.all([D.loadCampusAnnualEvents(), D.loadSpecialEventsOn(today)]).then(([ev, sp]) => {
+    void Promise.all([D.loadCampusAnnualEvents(), D.loadSpecialEventsOn(today), D.loadRepCourseProgress()]).then(([ev, sp, pr]) => {
       if (!live) return;
       setEvents(ev || []);
       setSpecial(sp || []);
+      setProgress(pr || []);
       setLoaded(true);
     });
     return () => {
@@ -81,6 +83,40 @@ export function RepHome() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="mb-4">
+        <h2 className="mb-2 text-base font-bold">My classes — course completion</h2>
+        {progress === null ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : progress.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No course completion for your subjects yet · तपाईंको विषयको कक्षा प्रगति अहिलेसम्म छैन।
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {progress.map((p, i) => (
+              <div key={`${p.class_name}-${p.subject}-${p.code}-${i}`} className="panel">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-bold">{p.class_name}</div>
+                    <div className="truncate text-sm text-muted-foreground">
+                      {p.subject}
+                      {p.code ? ` ${p.code}` : ""}
+                    </div>
+                  </div>
+                  <span className="chip shrink-0">{p.pct}%</span>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-2 rounded-full bg-primary" style={{ width: `${Math.min(100, p.pct)}%` }} />
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {p.taught_lh} / {p.total_lh} LH · {p.pct}% · {p.classes_taken} classes taken
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </Page>
   );

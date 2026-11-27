@@ -128,3 +128,7 @@ export const insertClassCalendar = (payload: Record<string, any>) =>
 export const patchClassCalendar = (id: string, patch: Record<string, any>) =>
   sb.from("dm_academic_calendars").update(patch).eq("id", id);
 export const deleteClassCalendarRow = (id: string) => sb.from("dm_academic_calendars").delete().eq("id", id);
+
+export const clearCourseProgress = () => sb.from("teacher_course_progress").delete().not("class_name", "is", null);
+export const insertCourseProgress = (rows: Record<string, any>[]) => sb.from("teacher_course_progress").insert(rows);
+export const rpcRepCourseProgress = () => sb.rpc("rep_course_progress");
