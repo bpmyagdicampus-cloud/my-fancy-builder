@@ -111,23 +111,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Center>
     );
   }
-  if (!isStaff(c.roles) && path !== "/account" && path !== "/sqc") {
-    return (
-      <Center>
-        <h1 className="font-display text-2xl text-primary">Welcome, {c.me.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          Class representatives can submit SQC reports. Everyone can change their photo, password and background.
-        </p>
-        <div className="flex gap-2">
-          <a href="/sqc" className="btn">
-            SQC
-          </a>
-          <a href="/account" className="btn-soft">
-            My account
-          </a>
-        </div>
-      </Center>
-    );
+  if (!isStaff(c.roles) && path !== "/" && path !== "/account" && path !== "/sqc") {
+    return <GoHome />;
   }
   if (path.startsWith("/admin") && !c.roles.includes("admin"))
     return (
@@ -136,4 +121,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Center>
     );
   return <>{children}</>;
+}
+
+/** Sends a representative to Home (the first page after sign-in). */
+function GoHome() {
+  const nav = useNavigate();
+  useEffect(() => {
+    void nav({ to: "/" });
+  }, [nav]);
+  return null;
 }

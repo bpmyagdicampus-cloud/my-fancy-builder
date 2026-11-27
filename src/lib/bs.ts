@@ -97,8 +97,17 @@ export function addDaysBs(s: string, n: number) {
   return adToBs(ad);
 }
 
-export const inRange = (d: string, from?: string, to?: string) =>
-  !!from && d >= from && d <= (to || from);
+/** Pads a BS date to YYYY-MM-DD so string comparison is correct (2083-8-1 → 2083-08-01). */
+export const normBs = (s: string | undefined | null): string => {
+  if (!s) return "";
+  const p = String(s).trim().split(/[-/.]/);
+  if (p.length !== 3) return String(s).trim();
+  return `${p[0]}-${p[1].padStart(2, "0")}-${p[2].padStart(2, "0")}`;
+};
+export const inRange = (d: string, from?: string, to?: string) => {
+  const f = normBs(from);
+  return !!f && normBs(d) >= f && normBs(d) <= (normBs(to) || f);
+};
 
 /** Number of days from `from` to `to`, both included (1 for a single day; 0 if `to` is before `from`). */
 export function daysBetween(from?: string, to?: string) {

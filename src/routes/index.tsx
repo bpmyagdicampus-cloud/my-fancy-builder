@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTeacher, studentsOf, updateData, uid } from "@/lib/store";
 import { looksLikeSameEvent } from "@/lib/events";
-import { todayBs, fmtBs, inRange } from "@/lib/bs";
+import { todayBs, fmtBs, inRange, normBs } from "@/lib/bs";
 import { pct, totalLhDone } from "@/lib/progress";
 import { ACT_CATS } from "@/lib/constants";
 import { Dt } from "@/components/app/ui";
@@ -38,6 +38,18 @@ function HomeStaff() {
   const today = todayBs();
   const [spOpen, setSpOpen] = useState(false);
   const [spTitle, setSpTitle] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteDetails, setNoteDetails] = useState("");
+  /** Private note for today (only this teacher sees it; kept in Records → Today's notes). */
+  const saveNote = () => {
+    const t = noteTitle.trim();
+    if (!t) return;
+    updateData((d) => { d.notes.push({ id: uid(), date: today, category: "Note", title: t, details: noteDetails.trim() }); });
+    setNoteTitle("");
+    setNoteDetails("");
+    setNoteOpen(false);
+  };
   /** Saves today's special event on this device's calendar (data.cal), so the calendar shows it too. */
   const saveSpecial = () => {
     const t = spTitle.trim();
@@ -125,7 +137,7 @@ function HomeStaff() {
     a.from.localeCompare(b.from)
   );
 
-  const upcomingAnnualEvents = mergedAnnualEvents.filter((e) => (e.to || e.from) >= today);
+  const upcomingAnnualEvents = mergedAnnualEvents.filter((e) => normBs(e.to || e.from) >= normBs(today));
   const targetAnnualEvents =
     showAllYear || upcomingAnnualEvents.length === 0 ? mergedAnnualEvents : upcomingAnnualEvents;
   const filteredAnnualEvents = calFilter
@@ -331,25 +343,26 @@ function HomeStaff() {
       </section>
 
       <section className="panel mb-5">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold">आजका नोट · Today's notes</h2>
-          <Link to="/records" className="text-xs font-semibold text-primary underline">Records</Link>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold">आजको नोट · Today's note</h2>
+          {!noteOpen && (
+            <button type="button" className="btn" onClick={() => setNoteOpen(true)}>+ Add note</button>
+          )}
         </div>
-        {todayNotes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No note for today · आजको लागि कुनै नोट छैन।</p>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {todayNotes.map((n) => (
-              <div key={n.id} className="min-w-0 rounded-lg border border-border bg-muted/40 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="chip !py-0.5 text-xs">{n.category}</span>
-                  <b className="min-w-0 break-words text-sm">{n.title}</b>
-                </div>
-                {n.details && <p className="mt-1 whitespace-pre-line break-words text-xs text-muted-foreground">{n.details}</p>}
-              </div>
-            ))}
+        {noteOpen && (
+          <div className="space-y-2">
+            <input className="field" placeholder="Note title · शीर्षक" value={noteTitle} autoFocus onChange={(e) => setNoteTitle(e.target.value)} />
+            <textarea className="field" rows={3} placeholder="Details (optional) · विवरण" value={noteDetails} onChange={(e) => setNoteDetails(e.target.value)} />
+            <div className="flex gap-2">
+              <button type="button" className="btn" disabled={!noteTitle.trim()} onClick={saveNote}>Save</button>
+              <button type="button" className="btn-soft" onClick={() => { setNoteOpen(false); setNoteTitle(""); setNoteDetails(""); }}>Cancel</button>
+            </div>
           </div>
         )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          {todayNotes.length > 0 ? `आजका नोट: ${todayNotes.length} · ` : ""}Only you can see these. Find or edit them in{" "}
+          <Link to="/records" className="font-semibold text-primary underline">Records → Today's notes</Link>.
+        </p>
       </section>
       {hasAlerts && actSum && (
         <section className="panel mb-5 border-primary/40">
