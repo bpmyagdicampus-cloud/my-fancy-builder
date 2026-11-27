@@ -1,5 +1,6 @@
 import { RowActions, ExistingActionsMenu } from "@/components/app/RowActions";
 import { EntryDetails } from "@/components/app/EntryDetails";
+import { useAccess } from "@/lib/access";
 import { useMemo, useState } from "react";
 import { PrintBtn } from "@/components/app/ui";
 import { PeriodPicker, defaultSpan, spanRange, type Span } from "@/components/sqc/PeriodPicker";
@@ -25,7 +26,9 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
   const chosen = rows.find((r) => r.id === sel) ?? null;
   const [showList, setShowList] = useState(true);
   const removeRow = async (r: Report) => { if (!confirm("Do you want to permanently delete this report?")) return; const x = await deleteReport(r.id); if (!x.ok) alert(x.error); else { setSel(null); onChanged(); } };
-  const menu = (r: Report) => <RowActions onView={() => setSel(r.id)} onEdit={canEdit && r.status === "Submitted" ? () => onEdit(r) : undefined} onDelete={admin ? () => void removeRow(r) : undefined} />;
+  const access = useAccess();
+  const editable = canEdit && access.canEdit;
+  const menu = (r: Report) => <RowActions onView={() => setSel(r.id)} onEdit={editable && r.status === "Submitted" ? () => onEdit(r) : undefined} onDelete={admin && access.canEdit ? () => void removeRow(r) : undefined} />;
   const set = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
 
   return (
@@ -89,7 +92,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
 
       {chosen && (
         <EntryDetails title={`${className(classes.find((c) => c.id === chosen.class_id))} · ${fmtBs(chosen.report_date)} · P${chosen.period_no}`} open onClose={() => setSel(null)}>
-          <Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={canEdit} onEdit={(x) => { setSel(null); onEdit(x); }} onChanged={() => { setSel(null); onChanged(); }} />
+          <Detail r={chosen} classes={classes} periods={periods} actions={actions.filter((a) => a.report_id === chosen.id)} admin={admin} canEdit={editable} onEdit={(x) => { setSel(null); onEdit(x); }} onChanged={() => { setSel(null); onChanged(); }} />
         </EntryDetails>
       )}
     </div>

@@ -382,6 +382,7 @@ export function Collection({
   titleExtra,
   onView,
   listToggle,
+  openNew,
 }: {
   k: ListKey;
   title: string;
@@ -395,6 +396,8 @@ export function Collection({
   /** show visible Edit / Delete buttons on every row */
   rowButtons?: boolean;
   listToggle?: boolean;
+  /** open the new-entry form when the page starts (used by the Home quick button) */
+  openNew?: boolean;
   /** extra buttons shown beside Edit / Delete (needs rowButtons) */
   rowExtra?: (r: any) => ReactNode;
   /** shown right after the title and the count (for example a Guide button) */
@@ -402,7 +405,7 @@ export function Collection({
   onView?: (r: any) => void;
 }) {
   const { data } = useTeacher();
-  const [ed, setEd] = useState<Rec | null>(null);
+  const [ed, setEd] = useState<Rec | null>(() => (openNew ? { ...blank(fields), ...defaults } : null));
   const [viewed, setViewed] = useState<Rec | null>(null);
   const editRef = useEditScroll(ed);
   const view = (row: Rec) => {

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { isStaff, signOut, useCloud } from "@/lib/cloud";
+import { menuKey, useAccess } from "@/lib/access";
 
 // Simple inline icons (no extra package needed)
 const P: Record<string, string> = {
@@ -50,12 +51,13 @@ export type MenuItem = {
   ne: string;
   en: string;
   icon: keyof typeof P;
-  who: "staff" | "all" | "admin";
+  who: "staff" | "all" | "admin" | "rep";
   subs?: SubMenuItem[];
 };
 
 export const MENU_ITEMS: MenuItem[] = [
-  { to: "/", ne: "गृह", en: "Home", icon: "home", who: "staff" },
+  { to: "/", ne: "गृह", en: "Home", icon: "home", who: "all" },
+  { to: "/sqc", ne: "SQC", en: "SQC", icon: "plan", who: "rep" },
   {
     to: "/diary",
     ne: "दैनिक डायरी",
@@ -174,9 +176,13 @@ export function useShell() {
   const staff = local || (signed && isStaff(c.roles));
   const admin = signed && c.roles.includes("admin");
   const visible = path === "/login" ? false : signed || local;
-  const items = MENU_ITEMS.filter((i) =>
-    i.who === "all" ? signed || (local && i.to !== "/account") : i.who === "staff" ? staff : admin
+  const roleItems = MENU_ITEMS.filter((i) =>
+    i.who === "all" ? signed || (local && i.to !== "/account") : i.who === "rep" ? signed && !staff : i.who === "staff" ? staff : admin
   );
+  const access = useAccess();
+  const items = roleItems
+    .map((i) => (i.subs ? { ...i, subs: i.subs.filter((s) => access.allows(menuKey(s.to, s.tab))) } : i))
+    .filter((i) => (i.subs ? i.subs.length > 0 : access.allows(i.to)));
   const active = (to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(to + "/"));
   return { c, path, signed, local, staff, admin, visible, items, active };
 }
@@ -199,7 +205,7 @@ export function BottomNav() {
   }, [path]);
   if (!visible) return null;
 
-  const primary = staff ? ["/", "/plans", "/diary", "/reports"] : ["/sqc", "/account"];
+  const primary = staff ? ["/", "/plans", "/diary", "/reports"] : ["/", "/sqc", "/account"];
   const main = primary.map((to) => items.find((i) => i.to === to)).filter(Boolean) as MenuItem[];
   const rest = items.filter((i) => !primary.includes(i.to));
 

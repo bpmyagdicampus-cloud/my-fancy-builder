@@ -11,6 +11,10 @@ import { todayBs, daysBetween } from "@/lib/bs";
 import { ACT_CATS, ASSESS_KINDS, LEAVE_TYPES, NOTE_CATS, RUBRIC } from "@/lib/constants";
 
 export const Route = createFileRoute("/records")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+    add: search.add === "1" || search.add === 1 ? ("1" as const) : undefined,
+  }),
   head: () => ({ meta: [
     { title: "Records — Shikshak Diary" },
     { name: "description", content: "Student assessments and exams with comments, research and other activities, reminders." },
@@ -24,7 +28,8 @@ export const Route = createFileRoute("/records")({
 
 function Records() {
   const { profile } = useTeacher();
-  const [tab, setTab] = useState<"assess" | "eval" | "acts" | "peer" | "rem" | "leave" | "notes">("assess");
+  const search = Route.useSearch();
+  const [tab, setTab] = useState<"assess" | "eval" | "acts" | "peer" | "rem" | "leave" | "notes">((search.tab as any) === "notes" ? "notes" : "assess");
   if (!profile) return <NeedProfile />;
   return (
     <Page title="Records">
@@ -32,7 +37,7 @@ function Records() {
       {tab === "assess" && <Assessments />}
       {tab === "eval" && <InternalEvaluation />}
       {tab === "peer" && <PeerObservationSection />}
-      {tab === "notes" && <Collection k="notes" title="Today's notes · special events, emergencies and reminders (shown on Home and in Reports)"
+      {tab === "notes" && <Collection openNew={search.add === "1"} k="notes" title="Today's notes · special events, emergencies and reminders (shown on Home and in Reports)"
         fields={[{ k: "date", l: "Date", t: "date" }, { k: "category", l: "Category", t: "sel", opts: NOTE_CATS }, { k: "title", l: "Title", wide: true }, { k: "details", l: "Details", t: "ar" }]}
         summary={(n) => <><b>{n.category}</b> — {n.title}<div className="text-xs text-muted-foreground"><Dt d={n.date} /></div></>} />}
       {tab === "acts" && <Collection k="acts" title="Activities beyond teaching"

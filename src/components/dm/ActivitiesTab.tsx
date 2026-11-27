@@ -590,7 +590,7 @@ export function ActivitiesTab({
               </div>
 
               {/* Action buttons */}
-              <ExistingActionsMenu>
+              <ExistingActionsMenu restrict>
                 <button className="btn-soft" onClick={() => setOpenId(isOpen ? "" : a.id)}>
                   {isOpen ? "Hide details" : `Details & Evidence (${actEv.length})`}
                 </button>

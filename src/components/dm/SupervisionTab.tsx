@@ -1153,7 +1153,7 @@ export function SupervisionTab({
                           </span>
                         </td>
                         <td className="no-print p-2.5 text-right whitespace-nowrap">
-                          <ExistingActionsMenu>
+                          <ExistingActionsMenu restrict>
                             <button
                               type="button"
                               className="btn-soft !py-1 !px-2 text-[11px] font-semibold"
@@ -1586,7 +1586,7 @@ export function SupervisionTab({
                         <td className="p-2.5 text-muted-foreground whitespace-nowrap">{m.chairperson}</td>
                         <td className="p-2.5 max-w-64 truncate text-muted-foreground">{m.decisions}</td>
                         <td className="no-print p-2.5 text-right whitespace-nowrap">
-                          <ExistingActionsMenu>
+                          <ExistingActionsMenu restrict>
                             <button
                               type="button"
                               className="btn-soft !py-1 !px-2 text-[11px] font-semibold"

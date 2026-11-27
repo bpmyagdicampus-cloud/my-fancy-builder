@@ -38,18 +38,6 @@ function HomeStaff() {
   const today = todayBs();
   const [spOpen, setSpOpen] = useState(false);
   const [spTitle, setSpTitle] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteTitle, setNoteTitle] = useState("");
-  const [noteDetails, setNoteDetails] = useState("");
-  /** Private note for today (only this teacher sees it; kept in Records → Today's notes). */
-  const saveNote = () => {
-    const t = noteTitle.trim();
-    if (!t) return;
-    updateData((d) => { d.notes.push({ id: uid(), date: today, category: "Note", title: t, details: noteDetails.trim() }); });
-    setNoteTitle("");
-    setNoteDetails("");
-    setNoteOpen(false);
-  };
   /** Saves today's special event on this device's calendar (data.cal), so the calendar shows it too. */
   const saveSpecial = () => {
     const t = spTitle.trim();
@@ -186,7 +174,6 @@ function HomeStaff() {
   const totalDoneLh = openClasses.reduce((sum, c) => sum + totalLhDone(data.diary, c.id), 0);
   const overallCoursePct = pct(totalDoneLh, totalPlannedLh);
   const todayDiaryEntries = data.diary.filter((d) => d.date === today);
-  const todayNotes = data.notes.filter((n) => n.date === today);
   const todayLhCount = todayDiaryEntries.reduce((sum, d) => sum + (Number(d.lh) || 0), 0);
 
   return (
@@ -259,6 +246,9 @@ function HomeStaff() {
           <div className="flex flex-wrap gap-2">
             <Link to="/diary" className="btn">
               + Today's diary
+            </Link>
+            <Link to="/records" search={{ tab: "notes", add: "1" }} className="btn-soft">
+              + Today's note
             </Link>
             <Link to="/reports" className="btn-soft">
               Monthly report
@@ -342,28 +332,6 @@ function HomeStaff() {
         </div>
       </section>
 
-      <section className="panel mb-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold">आजको नोट · Today's note</h2>
-          {!noteOpen && (
-            <button type="button" className="btn" onClick={() => setNoteOpen(true)}>+ Add note</button>
-          )}
-        </div>
-        {noteOpen && (
-          <div className="space-y-2">
-            <input className="field" placeholder="Note title · शीर्षक" value={noteTitle} autoFocus onChange={(e) => setNoteTitle(e.target.value)} />
-            <textarea className="field" rows={3} placeholder="Details (optional) · विवरण" value={noteDetails} onChange={(e) => setNoteDetails(e.target.value)} />
-            <div className="flex gap-2">
-              <button type="button" className="btn" disabled={!noteTitle.trim()} onClick={saveNote}>Save</button>
-              <button type="button" className="btn-soft" onClick={() => { setNoteOpen(false); setNoteTitle(""); setNoteDetails(""); }}>Cancel</button>
-            </div>
-          </div>
-        )}
-        <p className="mt-2 text-xs text-muted-foreground">
-          {todayNotes.length > 0 ? `आजका नोट: ${todayNotes.length} · ` : ""}Only you can see these. Find or edit them in{" "}
-          <Link to="/records" className="font-semibold text-primary underline">Records → Today's notes</Link>.
-        </p>
-      </section>
       {hasAlerts && actSum && (
         <section className="panel mb-5 border-primary/40">
           <h2 className="mb-2 text-base font-bold">Action Notifications</h2>

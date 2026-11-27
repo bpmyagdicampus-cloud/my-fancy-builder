@@ -215,6 +215,12 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
       alert("Please enter the event title · कार्यक्रमको शीर्षक लेख्नुहोस्।");
       return;
     }
+    const bsNow = new Date().getFullYear() + 57;
+    const yearOf = (x: string) => parseInt((x || "").slice(0, 4), 10);
+    if (!yearOf(edEvent.from) || Math.abs(yearOf(edEvent.from) - bsNow) > 5 || (edEvent.to && (Math.abs(yearOf(edEvent.to) - bsNow) > 5 || edEvent.to < edEvent.from))) {
+      alert("Check the dates: use Bikram Sambat dates (for example 2083-10-18), and the end date must not be before the start date.");
+      return;
+    }
     // 1. Save to Supabase cloud
     // Find the original database row(s) for this event, so an edit replaces it instead of adding another.
     const orig0 = edEvent.orig;

@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Page } from "@/components/app/ui";
 import { PopupNoticeAdmin } from "@/components/app/PopupNoticeAdmin";
+import { AccessDialog } from "@/components/app/AccessDialog";
 import { addAcademicYear, deleteAcademicYear, openTeacher, setActiveAcademicYear, useCloud } from "@/lib/cloud";
 import { loadClasses, syncClasses } from "@/lib/sqc-data";
 import { className, type SqcClass } from "@/lib/sqc";
@@ -58,6 +59,7 @@ function Admin() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher" | "student">("all");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [accessUser, setAccessUser] = useState<any>(null);
   const [ed, setEd] = useState<{
     id: string;
     login: string;
@@ -129,6 +131,8 @@ function Admin() {
   });
 
   return (
+    <>
+      {accessUser && <AccessDialog user={accessUser} onClose={() => setAccessUser(null)} />}
     <Page
       title="Admin"
       sub="शैक्षिक वर्ष नियन्त्रण, नयाँ शिक्षक/विद्यार्थी खाता निर्माण र पासवर्ड व्यवस्थापन"
@@ -406,6 +410,18 @@ function Admin() {
                         >
                           Edit
                         </button>
+                            {!u.roles.includes("admin") && (
+                              <button
+                                type="button"
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-medium hover:bg-muted"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setAccessUser(u);
+                                }}
+                              >
+                                🔐 Menu access · मेनु अनुमति
+                              </button>
+                            )}
                             {(u.roles.includes("teacher") || u.roles.includes("admin")) && (
                               <button
                                 type="button"
@@ -568,5 +584,6 @@ function Admin() {
       {/* पप-अप सूचना · Popup notices */}
       <PopupNoticeAdmin userId={c.userId} />
     </Page>
+    </>
   );
 }
