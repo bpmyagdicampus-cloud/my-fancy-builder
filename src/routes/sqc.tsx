@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Page, Tabs } from "@/components/app/ui";
 import { ReportForm } from "@/components/sqc/ReportForm";
@@ -24,7 +24,6 @@ import {
   type Teacher,
 } from "@/lib/sqc-data";
 import type { Action, Period, Report, SqcClass } from "@/lib/sqc";
-import * as D from "@/lib/dm";
 
 export const Route = createFileRoute("/sqc")({
   validateSearch: (search: Record<string, unknown>) => ({ pending: search.pending === "1" ? ("1" as const) : undefined }),
@@ -218,7 +217,6 @@ function Sqc() {
           )}
           {(admin || staff || isRep) && (
             <>
-              {isRep && !admin && !staff && <RepPanel onNew={() => { setEditing(null); setTab("new"); }} />}
               <Tabs
                 value={tab}
                 onChange={(t) => {
@@ -314,36 +312,5 @@ function Sqc() {
         </>
       )}
     </Page>
-  );
-}
-
-/** Class representatives' start panel: Home button, a "+ New SQC entry" button outside the tabs, and the campus calendar. */
-function RepPanel({ onNew }: { onNew: () => void }) {
-  const [events, setEvents] = useState<D.CampusAnnualEvent[]>([]);
-  useEffect(() => {
-    void D.loadCampusAnnualEvents().then((r) => setEvents(r || []));
-  }, []);
-  const upcoming = [...events].sort((a, b) => a.from_date.localeCompare(b.from_date)).slice(0, 12);
-  return (
-    <section className="panel mb-3 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="btn-soft">Home</Link>
-        <button type="button" className="btn" onClick={onNew}>+ New SQC entry</button>
-      </div>
-      <div>
-        <div className="mb-1 text-sm font-semibold">Campus Annual Calendar</div>
-        {upcoming.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No campus calendar events found.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {upcoming.map((e) => (
-              <span key={e.id} className="chip !py-0.5 text-xs">
-                <b>{e.from_date}</b> · {e.title}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
   );
 }

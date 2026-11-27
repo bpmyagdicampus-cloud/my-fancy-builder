@@ -108,7 +108,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
   const [showTypeEditor, setShowTypeEditor] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeHoliday, setNewTypeHoliday] = useState(false);
-  const [edEvent, setEdEvent] = useState<{ id?: string; title: string; type: string; from: string; to: string; desc: string } | null>(null);
+  const [edEvent, setEdEvent] = useState<{ id?: string; cloudId?: string; orig?: { title: string; from: string; to: string }; title: string; type: string; from: string; to: string; desc: string } | null>(null);
   const [note, setNote] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [viewedEvent, setViewedEvent] = useState<{ id: string; title: string; type: string; from: string; to: string; desc: string } | null>(null);
@@ -216,8 +216,13 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
       return;
     }
     // 1. Save to Supabase cloud
+    // Find the original database row(s) for this event, so an edit replaces it instead of adding another.
+    const orig0 = edEvent.orig;
+    const origFound = orig0 ? await D.findCampusRows({ title: orig0.title, from: orig0.from, to: orig0.to }) : null;
+    const origRows = origFound && origFound.ok ? origFound.data : [];
+    const cloudId = edEvent.cloudId || origRows[0]?.id || undefined;
     const cloudRes = await D.saveCampusAnnualEvent({
-      id: edEvent.id,
+      id: cloudId,
       title: edEvent.title.trim(),
       event_type: edEvent.type || typeOptions[0] || "Event",
       from_date: edEvent.from,
@@ -226,17 +231,18 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
     });
 
     // 2. Also save to local data.cal
+    // Replace the old local copy (and any identical copy) with the edited one.
+    const origId = edEvent.id;
+    const orig = edEvent.orig;
     updateData((d) => {
-      const idx = d.cal.findIndex((x) => x.id === edEvent.id || (x.title === edEvent.title && x.from === edEvent.from));
-      const row = {
-        id: edEvent.id || uid(),
+      d.cal = d.cal.filter((x) => x.id !== origId && !(orig && looksLikeSameEvent(x, orig)));
+      d.cal.push({
+        id: origId || uid(),
         title: edEvent.title.trim(),
         type: edEvent.type || typeOptions[0] || "Event",
         from: edEvent.from,
         to: edEvent.to || "",
-      };
-      if (idx >= 0) d.cal[idx] = row;
-      else d.cal.push(row);
+      });
     });
 
     setEdEvent(null);
@@ -248,31 +254,36 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
     await loadData();
   };
 
+  /** Same event on the campus calendar: same title (ignoring case) and same dates. */
+  const sameExact = (x: { title: string; from: string; to?: string }, ev: { title: string; from: string; to?: string }) =>
+    x.from === ev.from && (x.to || "") === (ev.to || "") && x.title.trim().toLowerCase() === ev.title.trim().toLowerCase();
+  /** The campus-calendar row id for an item (its own id if it is a campus row, else the identical campus row). */
+  const cloudIdOf = (e: { id: string; title: string; from: string; to?: string; isCloud: boolean }) =>
+    e.isCloud ? e.id : allEvents.find((x) => x.isCloud && sameExact(x, e))?.id;
+
   const deleteEvent = async (ev: { id: string; title: string; from: string; to: string; isCloud: boolean }) => {
-    // Identical copies (same title, same dates) are removed together; similar spellings are NOT removed automatically.
-    const twins = ev.isCloud
-      ? allEvents.filter((x) => x.isCloud && x.id !== ev.id && x.from === ev.from && (x.to || "") === (ev.to || "") && x.title.trim().toLowerCase() === ev.title.trim().toLowerCase())
-      : [];
-    const msg = twins.length
-      ? `Delete this event and ${twins.length} identical copy(ies) from the campus calendar?`
-      : "Delete this calendar event?";
-    if (!confirm(msg)) return;
-    if (ev.isCloud) {
-      for (const t of [ev, ...twins]) {
-        const r = await D.deleteCampusAnnualEvent(t.id);
-        if (!r.ok) {
-          setNote(`हटाउन सकिएन · Could not delete “${t.title}”: ${r.error}`);
-          await loadData();
-          return;
-        }
-      }
+    // Every database row that is this same event (the row itself and identical copies) is removed,
+    // then the table is re-read to confirm nothing is left.
+    const found = await D.findCampusRows({ id: ev.isCloud ? ev.id : undefined, title: ev.title, from: ev.from, to: ev.to });
+    if (!found.ok) { setNote(`हटाउन सकिएन · Could not read the campus calendar: ${found.error}`); return; }
+    const rows = found.data;
+    if (!confirm(rows.length > 1 ? `Delete this event and ${rows.length - 1} identical copy(ies) from the campus calendar?` : "Delete this calendar event?")) return;
+    for (const r of rows) {
+      const del = await D.deleteCampusAnnualEvent(r.id);
+      if (!del.ok) { setNote(`हटाउन सकिएन · Could not delete “${r.title}”: ${del.error}`); await loadData(); return; }
+    }
+    const again = await D.findCampusRows({ id: ev.isCloud ? ev.id : undefined, title: ev.title, from: ev.from, to: ev.to });
+    if (again.ok && again.data.length > 0) {
+      setNote("हटाउन सकिएन · The event is still in the database. Check the administrator's permissions on the campus calendar.");
+      await loadData();
+      return;
     }
     // Remove this device's copies of the same event too, otherwise Home keeps showing them.
     updateData((d) => {
       d.cal = d.cal.filter((x) => x.id !== ev.id && !looksLikeSameEvent(x, ev));
     });
     await loadData();
-    setNote(ev.isCloud ? "Event deleted · कार्यक्रम हटाइयो।" : "Event deleted on this device · यस डिभाइसबाट हटाइयो।");
+    setNote("Event deleted · कार्यक्रम हटाइयो।");
   };
 
   return (
@@ -473,7 +484,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
                 {e.desc && ` · ${e.desc}`}
               </div>
             </div>
-            <RowActions onView={() => setViewedEvent(e)} onEdit={canEdit ? () => setEdEvent({ id: e.id, title: e.title, type: e.type, from: e.from, to: e.to, desc: e.desc }) : undefined} onDelete={canEdit ? () => void deleteEvent(e) : undefined} />
+            <RowActions onView={() => setViewedEvent(e)} onEdit={canEdit ? () => setEdEvent({ id: e.id, cloudId: cloudIdOf(e), orig: { title: e.title, from: e.from, to: e.to || "" }, title: e.title, type: e.type, from: e.from, to: e.to, desc: e.desc }) : undefined} onDelete={canEdit ? () => void deleteEvent(e) : undefined} />
           </li>
         ))}
         {!allEvents.length && (

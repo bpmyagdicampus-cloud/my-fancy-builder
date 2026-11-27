@@ -800,12 +800,22 @@ export function deduplicateAnnualEvents(list: CampusAnnualEvent[]): CampusAnnual
 export async function loadCampusAnnualEvents(): Promise<CampusAnnualEvent[]> {
   let raw: CampusAnnualEvent[] = [];
 
-  // Strategy 1: Universal RPC get_campus_annual_calendar (SECURITY DEFINER, bypasses RLS)
+  // Strategy 1: direct select from campus_annual_calendar table (real row ids, so delete/edit work)
+  try {
+    const { data, error } = await D.selectCampusAnnualEvents();
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return deduplicateAnnualEvents(data as CampusAnnualEvent[]);
+    }
+  } catch {
+    /* fallback below */
+  }
+
+  // Strategy 2 (after the table): Universal RPC get_campus_annual_calendar (SECURITY DEFINER, bypasses RLS)
   try {
     const { data, error } = await D.rpcCampusAnnualEvents();
-    if (!error && Array.isArray(data) && data.length > 0) {
+    if (!error && Array.isArray(data) && data.length > 0 && data.every((c: any) => c && c.id)) {
       raw = data.map((c: any) => ({
-        id: String(c.id || `cal-${Math.random()}`),
+        id: String(c.id),
         title: String(c.title || c.event_type || c.type || "Campus Event"),
         event_type: String(c.event_type || c.type || "Event"),
         from_date: String(c.from_date || c.from || ""),
@@ -816,16 +826,6 @@ export async function loadCampusAnnualEvents(): Promise<CampusAnnualEvent[]> {
     }
   } catch {
     /* try next */
-  }
-
-  // Strategy 2: Direct select from campus_annual_calendar table
-  try {
-    const { data, error } = await D.selectCampusAnnualEvents();
-    if (!error && Array.isArray(data) && data.length > 0) {
-      return deduplicateAnnualEvents(data as CampusAnnualEvent[]);
-    }
-  } catch {
-    /* fallback below */
   }
 
   // Strategy 3: Check admin's teacher_data in cloud
@@ -897,17 +897,57 @@ export async function saveCampusAnnualEvent(ev: Omit<CampusAnnualEvent, "id"> & 
   if (!targetId) {
     try {
       const { data: existing } = await D.selectExistingAnnualEvent(payload.title, payload.from_date);
-      if (existing?.id) {
-        targetId = existing.id;
-      }
+      if (existing?.id) targetId = existing.id;
     } catch {
       /* ignore */
     }
   }
+  // Update the row only if it really exists; a silent 0-row update must not look like success.
+  if (targetId) {
+    try {
+      const { data, error } = await D.updateAnnualEvent(targetId, payload).select("id");
+      if (error) return { ok: false, error: niceDmError(error) };
+      if (data && data.length > 0) return { ok: true, data: { id: targetId, ...payload } as any };
+    } catch (e) {
+      return { ok: false, error: `No connection (${e instanceof Error ? e.message : e}).` };
+    }
+  }
+  return run(D.insertAnnualEvent(payload), (d) => d as CampusAnnualEvent);
+}
 
-  return targetId
-    ? run(D.updateAnnualEvent(targetId, payload), (d) => d as CampusAnnualEvent)
-    : run(D.insertAnnualEvent(payload), (d) => d as CampusAnnualEvent);
+/** Campus rows that are the same event: the given id, or same dates + same title (ignoring case and extra spaces). Read from the table, so ids are real. */
+export async function findCampusRows(match: { id?: string; title: string; from: string; to?: string }): Promise<R<CampusAnnualEvent[]>> {
+  const r = await run(D.selectCampusAnnualEvents(), (d) => (Array.isArray(d) ? (d as CampusAnnualEvent[]) : []));
+  if (!r.ok) return r;
+  const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+  const rows = r.data.filter(
+    (x) =>
+      (match.id && x.id === match.id) ||
+      (x.from_date === match.from && (x.to_date || "") === (match.to || "") && norm(x.title) === norm(match.title)),
+  );
+  return { ok: true, data: rows };
+}
+
+/** Adds one of today's special events so students can see it on their Home. */
+export async function addSpecialEvent(title: string, date: string): Promise<R<true>> {
+  try {
+    const { error } = await D.insertSpecialEvent(title.trim(), date);
+    if (error) return { ok: false, error: niceDmError(error) };
+    return { ok: true, data: true };
+  } catch (e) {
+    return { ok: false, error: `No connection (${e instanceof Error ? e.message : e}).` };
+  }
+}
+
+/** Today's special events published by teachers (visible to everyone signed in). */
+export async function loadSpecialEventsOn(date: string): Promise<{ id: string; title: string }[]> {
+  try {
+    const { data, error } = await D.selectSpecialEventsOn(date);
+    if (error || !Array.isArray(data)) return [];
+    return data as { id: string; title: string }[];
+  } catch {
+    return [];
+  }
 }
 
 export async function deleteCampusAnnualEvent(id: string): Promise<R<boolean>> {

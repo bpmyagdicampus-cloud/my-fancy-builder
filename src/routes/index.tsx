@@ -7,7 +7,8 @@ import { pct, totalLhDone } from "@/lib/progress";
 import { ACT_CATS } from "@/lib/constants";
 import { Dt } from "@/components/app/ui";
 import { LeaveNotices } from "@/components/app/LeaveNotices";
-import { useCloud } from "@/lib/cloud";
+import { useCloud, isStaff } from "@/lib/cloud";
+import { RepHome } from "@/components/home/RepHome";
 import * as C from "@/lib/campus";
 import * as D from "@/lib/dm";
 
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-function Home() {
+function HomeStaff() {
   const { profile, data } = useTeacher();
   const cl = useCloud();
   const lk = C.useLookup();
@@ -42,6 +43,9 @@ function Home() {
     const t = spTitle.trim();
     if (!t) return;
     updateData((d) => { d.cal.push({ id: uid(), type: "Event", title: t, from: today, to: today }); });
+    void D.addSpecialEvent(t, today).then((r) => {
+      if (!r.ok) alert(`Saved on this device, but not shared with students: ${r.error}`);
+    });
     setSpTitle("");
     setSpOpen(false);
   };
@@ -326,12 +330,14 @@ function Home() {
         </div>
       </section>
 
-      {todayNotes.length > 0 && (
-        <section className="panel mb-5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold">आजका नोट · Today's notes</h2>
-            <Link to="/records" className="text-xs font-semibold text-primary underline">Records</Link>
-          </div>
+      <section className="panel mb-5">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold">आजका नोट · Today's notes</h2>
+          <Link to="/records" className="text-xs font-semibold text-primary underline">Records</Link>
+        </div>
+        {todayNotes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No note for today · आजको लागि कुनै नोट छैन।</p>
+        ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {todayNotes.map((n) => (
               <div key={n.id} className="min-w-0 rounded-lg border border-border bg-muted/40 p-3">
@@ -343,8 +349,8 @@ function Home() {
               </div>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
       {hasAlerts && actSum && (
         <section className="panel mb-5 border-primary/40">
           <h2 className="mb-2 text-base font-bold">Action Notifications</h2>
@@ -590,4 +596,11 @@ function Home() {
       </footer>
     </main>
   );
+}
+
+/** Class representatives (non-staff accounts) get the representative Home; teachers and admins get the full Home. */
+function Home() {
+  const c = useCloud();
+  if (c.status === "ready" && c.roles.length > 0 && !isStaff(c.roles)) return <RepHome />;
+  return <HomeStaff />;
 }

@@ -102,6 +102,8 @@ export const updateAnnualEvent = (id: string, payload: Record<string, any>) =>
 export const insertAnnualEvent = (payload: Record<string, any>) =>
   sb.from("campus_annual_calendar").insert(payload).select("*").single();
 export const deleteAnnualEvent = (id: string) => sb.from("campus_annual_calendar").delete().eq("id", id);
+export const selectSpecialEventsOn = (date: string) => sb.from("special_events").select("id,title,event_date,owner_id").eq("event_date", date);
+export const insertSpecialEvent = (title: string, date: string) => sb.from("special_events").insert({ title, event_date: date }).select("id");
 
 // ---- class-wise academic calendars ----
 /** Finds one calendar. A null deptId means "do not filter by department" (used when the id is not a UUID). */
