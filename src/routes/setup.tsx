@@ -249,12 +249,22 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
   };
 
   const deleteEvent = async (ev: { id: string; title: string; from: string; to: string; isCloud: boolean }) => {
-    if (!confirm("Delete this calendar event?")) return;
+    // Identical copies (same title, same dates) are removed together; similar spellings are NOT removed automatically.
+    const twins = ev.isCloud
+      ? allEvents.filter((x) => x.isCloud && x.id !== ev.id && x.from === ev.from && (x.to || "") === (ev.to || "") && x.title.trim().toLowerCase() === ev.title.trim().toLowerCase())
+      : [];
+    const msg = twins.length
+      ? `Delete this event and ${twins.length} identical copy(ies) from the campus calendar?`
+      : "Delete this calendar event?";
+    if (!confirm(msg)) return;
     if (ev.isCloud) {
-      const r = await D.deleteCampusAnnualEvent(ev.id);
-      if (!r.ok) {
-        setNote(`हटाउन सकिएन · Could not delete (campus calendar changes are for the administrator only): ${r.error}`);
-        return;
+      for (const t of [ev, ...twins]) {
+        const r = await D.deleteCampusAnnualEvent(t.id);
+        if (!r.ok) {
+          setNote(`हटाउन सकिएन · Could not delete “${t.title}”: ${r.error}`);
+          await loadData();
+          return;
+        }
       }
     }
     // Remove this device's copies of the same event too, otherwise Home keeps showing them.
@@ -516,6 +526,7 @@ function TeacherDetailsSection() {
         scope: "admin" | "head" | "teacher";
         headDepts: string[];
       }>;
+      if (!r.ok) setNote(`Teacher list could not be loaded from the server: ${r.error}`);
       if (r.ok && r.teachers.length > 0) {
         setTeachers(r.teachers);
         setScope(r.scope);
@@ -523,8 +534,8 @@ function TeacherDetailsSection() {
         setLoading(false);
         return;
       }
-    } catch {
-      /* fallback below */
+    } catch (e) {
+      setNote(`Teacher list could not be loaded: ${e instanceof Error ? e.message : e}`);
     }
     const fallbackScope: "admin" | "head" | "teacher" = cl.roles.includes("admin")
       ? "admin"

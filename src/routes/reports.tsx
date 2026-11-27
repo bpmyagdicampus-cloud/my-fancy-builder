@@ -27,7 +27,7 @@ export const Route = createFileRoute("/reports")({
   component: Reports,
 });
 
-type T = "month" | "day" | "student" | "progress" | "peer";
+type T = "month" | "day" | "student" | "progress" | "peer" | "notes";
 
 function Reports() {
   const { profile } = useTeacher();
@@ -44,6 +44,7 @@ function Reports() {
           ["student", "Student report"],
           ["progress", "Plan vs progress"],
           ["peer", "Peer observation feedback"],
+          ["notes", "Notes & special events"],
           ["inbox", "Submitted · जवाफ"],
         ]}
       />
@@ -52,6 +53,7 @@ function Reports() {
       {tab === "student" && <Student />}
       {tab === "progress" && <Progress />}
       {tab === "peer" && <PeerFeedbackReport />}
+      {tab === "notes" && <NotesReport />}
       {tab === "inbox" && <SubmissionsInbox />}
     </Page>
   );
@@ -535,5 +537,50 @@ function Progress() {
       })}
       <Signatures roles={[["Subject Teacher", profile!.name], ["Head of Department", profile!.hod], ["Campus Chief", profile!.chief]]} />
     </section>
+  );
+}
+
+/** Date-wise list of Today's notes for one BS month. Edit or delete them in Records → Today's notes. */
+function NotesReport() {
+  const { data } = useTeacher();
+  const [month, setMonth] = useState(todayBs().slice(0, 7));
+  const [y, m] = month.split("-").map(Number);
+  const rows = data.notes
+    .filter((n) => n.date.startsWith(month))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  return (
+    <>
+      <div className="no-print mb-3 w-72">
+        <BsMonth value={month} onChange={setMonth} />
+      </div>
+      <section className="panel overflow-x-auto print-scroll-reset">
+        <PrintHead title={<>Notes and special events — <b>{BS_MONTHS[m - 1]} {y}</b></>} />
+        <table className="rtable text-sm">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Title</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((n) => (
+              <tr key={n.id}>
+                <td>{fmtBs(n.date)}</td>
+                <td>{n.category}</td>
+                <td>{n.title}</td>
+                <td className="whitespace-pre-line">{n.details}</td>
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr>
+                <td colSpan={4} className="text-muted-foreground">No notes in this month.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+    </>
   );
 }

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Page, Tabs, Collection, ClassSelect, BsDate, Dt, NeedProfile } from "@/components/app/ui";
 import { updateData, uid, useTeacher, studentsOf, type Assess } from "@/lib/store";
 import { todayBs, daysBetween } from "@/lib/bs";
-import { ACT_CATS, ASSESS_KINDS, LEAVE_TYPES, RUBRIC } from "@/lib/constants";
+import { ACT_CATS, ASSESS_KINDS, LEAVE_TYPES, NOTE_CATS, RUBRIC } from "@/lib/constants";
 
 export const Route = createFileRoute("/records")({
   head: () => ({ meta: [
@@ -24,14 +24,17 @@ export const Route = createFileRoute("/records")({
 
 function Records() {
   const { profile } = useTeacher();
-  const [tab, setTab] = useState<"assess" | "eval" | "acts" | "peer" | "rem" | "leave">("assess");
+  const [tab, setTab] = useState<"assess" | "eval" | "acts" | "peer" | "rem" | "leave" | "notes">("assess");
   if (!profile) return <NeedProfile />;
   return (
     <Page title="Records">
-      <Tabs value={tab} onChange={setTab} items={[["assess", "Student assessment & exams"], ["eval", "Internal evaluation"], ["acts", "Research & other activities"], ["peer", "Peer observation"], ["rem", "Reminders"], ["leave", "Leave"]]} />
+      <Tabs value={tab} onChange={setTab} items={[["assess", "Student assessment & exams"], ["eval", "Internal evaluation"], ["acts", "Research & other activities"], ["peer", "Peer observation"], ["notes", "Today's notes"], ["rem", "Reminders"], ["leave", "Leave"]]} />
       {tab === "assess" && <Assessments />}
       {tab === "eval" && <InternalEvaluation />}
       {tab === "peer" && <PeerObservationSection />}
+      {tab === "notes" && <Collection k="notes" title="Today's notes · special events, emergencies and reminders (shown on Home and in Reports)"
+        fields={[{ k: "date", l: "Date", t: "date" }, { k: "category", l: "Category", t: "sel", opts: NOTE_CATS }, { k: "title", l: "Title", wide: true }, { k: "details", l: "Details", t: "ar" }]}
+        summary={(n) => <><b>{n.category}</b> — {n.title}<div className="text-xs text-muted-foreground"><Dt d={n.date} /></div></>} />}
       {tab === "acts" && <Collection k="acts" title="Activities beyond teaching"
         fields={[{ k: "date", l: "Date", t: "date" }, { k: "category", l: "Category", t: "sel", opts: ACT_CATS }, { k: "title", l: "Title", wide: true }, { k: "details", l: "Details / outcome", t: "area" }]}
         summary={(a) => <><b>{a.category}</b> — {a.title}<div className="text-xs text-muted-foreground"><Dt d={a.date} /></div></>} />}

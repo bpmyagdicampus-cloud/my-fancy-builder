@@ -911,7 +911,16 @@ export async function saveCampusAnnualEvent(ev: Omit<CampusAnnualEvent, "id"> & 
 }
 
 export async function deleteCampusAnnualEvent(id: string): Promise<R<boolean>> {
-  return run(D.deleteAnnualEvent(id), () => true);
+  try {
+    // Ask for the deleted row back: if the database silently removes nothing (permission), report it.
+    const { data, error } = await D.deleteAnnualEvent(id).select("id");
+    if (error) return { ok: false, error: niceDmError(error) };
+    if (!data || data.length === 0)
+      return { ok: false, error: "Not deleted: the event was not found, or only the administrator can change the campus calendar." };
+    return { ok: true, data: true };
+  } catch (e) {
+    return { ok: false, error: `No connection (${e instanceof Error ? e.message : e}).` };
+  }
 }
 
 // -------------------------------------------------------------

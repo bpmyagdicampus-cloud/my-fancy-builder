@@ -9,7 +9,7 @@ export const WEEKDAY_FULL: Record<string, string> = {
   Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday",
 };
 
-const LIST_KEYS = ["classes", "units", "cal", "lessons", "plans", "blended", "diary", "assess", "acts", "reminders", "leaves"] as const;
+const LIST_KEYS = ["classes", "units", "cal", "lessons", "plans", "blended", "diary", "assess", "acts", "reminders", "leaves", "notes"] as const;
 
 /**
  * Brings any teacher data (old backup, old localStorage, new format) to the current shape.

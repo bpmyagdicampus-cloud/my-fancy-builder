@@ -69,26 +69,28 @@ export type Blended = {
 export type Reminder = { id: string; date: string; time: string; title: string; note: string; status: string };
 /** Teacher's own leave. Kept in Records, NOT in the academic calendar; counted in the monthly report. */
 export type Leave = { id: string; kind: string; from: string; to: string; reason: string };
+/** A dated note: a special event, an emergency, or anything to remember for a day. */
+export type Note = { id: string; date: string; category: string; title: string; details: string };
 export type Settings = { weeklyOff: string[]; yearId: string; activeYearId?: string };
 
 export type Data = {
   classes: Cls[]; units: Unit[]; cal: CalEvent[]; lessons: Lesson[]; plans: Plan[]; blended: Blended[];
   diary: Diary[]; assess: Assess[]; acts: Act[]; reminders: Reminder[];
   evalSchemes?: EvalScheme[];
-  leaves: Leave[]; settings: Settings;
+  leaves: Leave[]; notes: Note[]; settings: Settings;
   students: Student[]; years: Year[];
   /** other academic years' records, stored while a different year is open */
   archive: Record<string, Partial<Pick<Data, WorkKey>>>;
 };
 /** The lists that belong to one academic year. */
-export type WorkKey = "classes" | "units" | "cal" | "lessons" | "plans" | "blended" | "diary" | "assess" | "acts" | "reminders" | "leaves" | "students";
+export type WorkKey = "classes" | "units" | "cal" | "lessons" | "plans" | "blended" | "diary" | "assess" | "acts" | "reminders" | "leaves" | "students" | "notes";
 /** Keys of Data that hold a list of records (used by the generic Collection editor). */
 export type ListKey = Exclude<keyof Data, "settings" | "years" | "archive">;
 type DB = { profiles: Profile[]; current: string | null; data: Record<string, Data> };
 
 export const emptyData = (): Data => ({
   classes: [], units: [], cal: [], lessons: [], plans: [], blended: [], diary: [], assess: [], acts: [], reminders: [],
-  leaves: [], settings: { weeklyOff: [...DEFAULT_WEEKLY_OFF], yearId: "" },
+  leaves: [], notes: [], settings: { weeklyOff: [...DEFAULT_WEEKLY_OFF], yearId: "" },
   students: [], years: [], archive: {},
 });
 /** Empty data for a brand-new profile, including its first academic year. */

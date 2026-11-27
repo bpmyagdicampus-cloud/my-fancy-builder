@@ -170,6 +170,7 @@ function Home() {
   const totalDoneLh = openClasses.reduce((sum, c) => sum + totalLhDone(data.diary, c.id), 0);
   const overallCoursePct = pct(totalDoneLh, totalPlannedLh);
   const todayDiaryEntries = data.diary.filter((d) => d.date === today);
+  const todayNotes = data.notes.filter((n) => n.date === today);
   const todayLhCount = todayDiaryEntries.reduce((sum, d) => sum + (Number(d.lh) || 0), 0);
 
   return (
@@ -325,6 +326,25 @@ function Home() {
         </div>
       </section>
 
+      {todayNotes.length > 0 && (
+        <section className="panel mb-5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold">आजका नोट · Today's notes</h2>
+            <Link to="/records" className="text-xs font-semibold text-primary underline">Records</Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {todayNotes.map((n) => (
+              <div key={n.id} className="min-w-0 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="chip !py-0.5 text-xs">{n.category}</span>
+                  <b className="min-w-0 break-words text-sm">{n.title}</b>
+                </div>
+                {n.details && <p className="mt-1 whitespace-pre-line break-words text-xs text-muted-foreground">{n.details}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {hasAlerts && actSum && (
         <section className="panel mb-5 border-primary/40">
           <h2 className="mb-2 text-base font-bold">Action Notifications</h2>

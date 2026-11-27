@@ -3,7 +3,7 @@ import { uid } from "./id";
 import { syncText } from "./students";
 
 /** The lists that belong to ONE academic year. Everything else (years, settings) is shared. */
-export const WORK_KEYS: WorkKey[] = ["classes", "units", "cal", "lessons", "plans", "blended", "diary", "assess", "acts", "reminders", "leaves", "students"];
+export const WORK_KEYS: WorkKey[] = ["classes", "units", "cal", "lessons", "plans", "blended", "diary", "assess", "acts", "reminders", "leaves", "students", "notes"];
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 export const snapshot = (d: Data) => { const o: any = {}; for (const k of WORK_KEYS) o[k] = clone(d[k]); return o as Partial<Pick<Data, WorkKey>>; };

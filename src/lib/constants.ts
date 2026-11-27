@@ -19,3 +19,6 @@ export const RUBRIC = [
 
 /** Teacher leave types (recorded in Records → Leave, not in the academic calendar). */
 export const LEAVE_TYPES = ["Personal leave", "Sick leave", "Other leave"];
+
+/** Categories for dated notes (Records → Today's notes). */
+export const NOTE_CATS = ["Special event", "Emergency event", "Note", "Important"];
