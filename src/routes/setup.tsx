@@ -1,5 +1,6 @@
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { todayBs } from "@/lib/bs";
 import { looksLikeSameEvent } from "@/lib/events";
 import { useCallback, useEffect, useState } from "react";
 import { Page, Tabs, FormFields, Collection, Dt, NeedProfile, BsDate, type Field } from "@/components/app/ui";
@@ -342,7 +343,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
                   setEdEvent({
                     title: "",
                     type: typeOptions[0] || "Event",
-                    from: new Date().toISOString().slice(0, 10),
+                    from: todayBs(),
                     to: "",
                     desc: "",
                   })

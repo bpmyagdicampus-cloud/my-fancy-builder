@@ -112,6 +112,7 @@ export function BsDate({ value, onChange }: { value: string; onChange: (v: strin
   const v = value || todayBs();
   const { y, m0, d } = parseBs(v);
   const max = daysInBsMonth(y, m0);
+  const yearOptions = YEARS.includes(y) ? YEARS : [y, ...YEARS].sort((a, b) => a - b);
   const set = (ny: number, nm: number, nd: number) =>
     onChange(bsKey(ny, nm, Math.min(nd, daysInBsMonth(ny, nm))));
   const isToday = v === todayBs();
@@ -128,7 +129,7 @@ export function BsDate({ value, onChange }: { value: string; onChange: (v: strin
           value={y}
           onChange={(e) => set(+e.target.value, m0, d)}
         >
-          {YEARS.map((n) => (
+          {yearOptions.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
