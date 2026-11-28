@@ -8,6 +8,7 @@ import { PlansTab } from "@/components/dm/PlansTab";
 import { ReportsTab } from "@/components/dm/ReportsTab";
 import { SupervisionTab } from "@/components/dm/SupervisionTab";
 import { useCloud } from "@/lib/cloud";
+import { menuKey, useAccess } from "@/lib/access";
 import { FacultyProgressMatrix } from "@/components/app/FacultyProgressMatrix";
 import * as C from "@/lib/campus";
 import * as D from "@/lib/dm";
@@ -52,6 +53,9 @@ function Department() {
   const [ov, setOv] = useState<D.Overview | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<DeptTab>("overview");
+  const access = useAccess();
+  /** Overview is the landing view; every other view follows the administrator's menu access for this user. */
+  const tabAllowed = (k: string) => k === "overview" || access.allows(menuKey("/department", k));
   const [tick, setTick] = useState(0);
 
   const admin = cl.roles.includes("admin");
@@ -98,6 +102,10 @@ function Department() {
   }, [canManage, tab]);
 
   useEffect(() => {
+    if (!tabAllowed(tab)) setTab("overview");
+  });
+
+  useEffect(() => {
     if (!dept || !year) {
       setOv(null);
       return;
@@ -132,7 +140,7 @@ function Department() {
   const dname = lk.departments.find((d) => d.id === dept)?.name ?? "";
   const num = (n: number | undefined) => n ?? 0;
 
-  const tabItems: [DeptTab, string][] = [
+  const tabItems: [DeptTab, string][] = ([
     ["overview", "Overview"],
     ["plans", "Annual plans"],
     ["activities", "Activities"],
@@ -140,7 +148,7 @@ function Department() {
     ["supervision", "Supervision & Governance"],
     ...(canManage ? ([["budget", "Budget & expenses"]] as [DeptTab, string][]) : []),
     ["reports", "Reports"],
-  ];
+  ] as [DeptTab, string][]).filter(([k]) => tabAllowed(k));
 
   return (
     <Page

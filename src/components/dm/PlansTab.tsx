@@ -103,7 +103,7 @@ export function PlansTab({ dept, year, admin, canManage, onChanged }: { dept: st
                 </div>
                 <span className={p.status === "approved" ? "chip-on" : "chip"}>{st?.en} · {st?.ne}</span>
               </div>
-              <ExistingActionsMenu>
+              <ExistingActionsMenu restrict>
                 <button className="btn-soft" onClick={() => setOpen(isOpen ? "" : p.id)}>{isOpen ? "Hide details" : "View details"}</button>
                 {canManage && !lockedForHead && <button className="btn-soft" onClick={() => { setEd({ id: p.id, f: { title: p.title, objectives: p.objectives, expected_outcomes: p.expected_outcomes, indicators: p.indicators, targets: p.targets, estimated_budget: p.estimated_budget, funding_source: p.funding_source, start_date: p.start_date, end_date: p.end_date } }); setNote(""); }}>Edit</button>}
                 {canManage && <button className="btn-soft" onClick={() => void act(D.createPlan(dept, year, { title: `${p.title} (copy)`, objectives: p.objectives, expected_outcomes: p.expected_outcomes, indicators: p.indicators, targets: p.targets, estimated_budget: p.estimated_budget, funding_source: p.funding_source, start_date: p.start_date, end_date: p.end_date }), "A copy was created as a new draft.")}>Copy as new</button>}

@@ -411,7 +411,7 @@ export function BudgetTab({
                     </span>
                   </div>
 
-                  <ExistingActionsMenu>
+                  <ExistingActionsMenu restrict>
                     {!lockedForHead && (
                       <button
                         className="btn-soft"
@@ -766,7 +766,7 @@ export function BudgetTab({
                   </div>
 
                   {/* Expense actions & voucher evidence */}
-                  <ExistingActionsMenu>
+                  <ExistingActionsMenu restrict>
                     {(!ex.locked || admin) && (
                       <button
                         className="btn-soft"
