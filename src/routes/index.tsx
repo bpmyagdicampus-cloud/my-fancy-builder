@@ -26,6 +26,20 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+/** Current Bikram Sambat year (approximate: AD + 57). */
+const bsYearNow = () => new Date().getFullYear() + 57;
+/** A calendar row is usable only when its dates carry a plausible BS year (a saved AD year such as 2026 is rejected). */
+const sanePeriod = (e: { from: string; to?: string }) => {
+  const okYear = (d: string) => {
+    const y = parseInt(normBs(d).slice(0, 4), 10);
+    return !!y && Math.abs(y - bsYearNow()) <= 5;
+  };
+  return okYear(e.from) && (!e.to || okYear(e.to)) && normBs(e.to || e.from) >= normBs(e.from);
+};
+/** True only on the day(s) the event itself runs. */
+const onDay = (e: { from: string; to?: string }, day: string) =>
+  sanePeriod(e) && normBs(day) >= normBs(e.from) && normBs(day) <= normBs(e.to || e.from);
+
 function HomeStaff() {
   const { profile, data } = useTeacher();
   const cl = useCloud();
@@ -147,7 +161,7 @@ function HomeStaff() {
     }
   }
   const mergedAnnualEvents = Array.from(mergedAnnualEventsMap.values()).sort((a, b) =>
-    a.from.localeCompare(b.from)
+    (sanePeriod(a) ? 0 : 1) - (sanePeriod(b) ? 0 : 1) || normBs(a.from).localeCompare(normBs(b.from))
   );
 
   const upcomingAnnualEvents = mergedAnnualEvents.filter((e) => normBs(e.to || e.from) >= normBs(today));
@@ -160,7 +174,7 @@ function HomeStaff() {
   // Exact unique events active for today:
   const todayEvMap = new Map<string, typeof mergedAnnualEvents[0]>();
   for (const e of mergedAnnualEvents) {
-    if (inRange(today, e.from, e.to || e.from)) {
+    if (onDay(e, today)) {
       const k = e.title.toLowerCase();
       if (!todayEvMap.has(k)) {
         todayEvMap.set(k, e);
@@ -237,7 +251,7 @@ function HomeStaff() {
                       isHol ? "bg-red-600" : "bg-blue-600"
                     }`}
                   >
-                    {e.type === "Event" ? `आजको विशेष कार्यक्रम: ${e.title}` : `${e.title} (${e.type})`}
+                    {isHol ? `${e.title} (${e.type})` : `आजको विशेष कार्यक्रम: ${e.title}`}
                   </span>
                 );
               })}
@@ -467,7 +481,7 @@ function HomeStaff() {
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {filteredAnnualEvents.slice(0, 9).map((ev) => {
-            const isToday = inRange(today, ev.from, ev.to || ev.from);
+            const isToday = onDay(ev, today);
             const isHol = /holiday|बिदा|vacation/i.test(ev.type);
             return (
               <div
@@ -491,6 +505,7 @@ function HomeStaff() {
                     {ev.type}
                   </span>
                   {isToday && <span className="shrink-0 font-bold text-primary">आज</span>}
+                  {!sanePeriod(ev) && <span className="shrink-0 font-bold text-amber-700">मिति मिलाउनुहोस् (Fix date)</span>}
                 </div>
                 <div className="mt-1.5 truncate font-bold text-sm text-foreground" title={ev.title}>
                   {ev.title}
