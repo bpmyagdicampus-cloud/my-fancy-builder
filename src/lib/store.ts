@@ -70,7 +70,17 @@ export type Reminder = { id: string; date: string; time: string; title: string; 
 /** Teacher's own leave. Kept in Records, NOT in the academic calendar; counted in the monthly report. */
 export type Leave = { id: string; kind: string; from: string; to: string; reason: string };
 /** A dated note: a special event, an emergency, or anything to remember for a day. */
-export type Note = { id: string; date: string; category: string; title: string; details: string };
+export type Note = {
+  id: string;
+  date: string;
+  category: string;
+  title: string;
+  details: string;
+  /** Meeting notes only */
+  agenda?: string;
+  discussion?: string;
+  decisions?: string;
+};
 export type Settings = { weeklyOff: string[]; yearId: string; activeYearId?: string };
 
 export type Data = {

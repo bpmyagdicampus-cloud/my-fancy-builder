@@ -21,4 +21,5 @@ export const RUBRIC = [
 export const LEAVE_TYPES = ["Personal leave", "Sick leave", "Other leave"];
 
 /** Categories for dated notes (Records → Today's notes). */
-export const NOTE_CATS = ["Note", "Important", "Other"];
+export const NOTE_CATS = ["Important", "Meeting", "Class", "Event", "Personal", "Other"];
+export const NOTE_DEFAULT = "Important";

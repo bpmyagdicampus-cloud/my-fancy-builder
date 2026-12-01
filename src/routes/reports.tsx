@@ -570,7 +570,17 @@ function NotesReport() {
                 <td>{fmtBs(n.date)}</td>
                 <td>{n.category}</td>
                 <td>{n.title}</td>
-                <td className="whitespace-pre-line">{n.details}</td>
+                <td className="whitespace-pre-line">
+                  {n.category === "Meeting" ? (
+                    <>
+                      {n.agenda && <div><b>Agenda:</b><div className="whitespace-pre-line">{n.agenda}</div></div>}
+                      {n.discussion && <div className="mt-1"><b>Discussion:</b><div className="whitespace-pre-line">{n.discussion}</div></div>}
+                      {n.decisions && <div className="mt-1"><b>Decisions:</b><div className="whitespace-pre-line">{n.decisions}</div></div>}
+                    </>
+                  ) : (
+                    n.details
+                  )}
+                </td>
               </tr>
             ))}
             {!rows.length && (
