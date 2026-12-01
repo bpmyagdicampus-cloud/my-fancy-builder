@@ -85,7 +85,11 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
           {admin && isHomeRequest(r) && <div className="animate-pulse text-right text-xs font-extrabold text-red-600">● जवाफ बाँकी · Respond</div>}
             <div className="text-sm">{className(classes.find((c) => c.id === r.class_id))} · {r.teacher_name || "—"}</div>
             <div className="text-xs text-muted-foreground">{r.held ? `Held ${hhmm(r.arrival_time)}–${hhmm(r.departure_time) || "?"}` : `Not held: ${short(r.not_held_reason, 50)}`}</div>
-          </div>{menu(r)}</div>
+          </div>{menu(r)}
+            <button type="button" className="btn-soft col-span-2 w-full !py-1.5 text-sm" onClick={() => setSel(r.id)}>
+              📄 रिपोर्ट हेर्नुहोस् · View report
+            </button>
+          </div>
         ))}
         {!list.length && <p className="text-sm text-muted-foreground">No reports match.</p>}
       </div>
