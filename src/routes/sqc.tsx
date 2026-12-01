@@ -26,7 +26,7 @@ import {
 import type { Action, Period, Report, SqcClass } from "@/lib/sqc";
 
 export const Route = createFileRoute("/sqc")({
-  validateSearch: (search: Record<string, unknown>) => ({ pending: search.pending === "1" ? ("1" as const) : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ pending: search.pending === "1" ? ("1" as const) : undefined }) as { pending?: "1" },
   head: () => ({
     meta: [
       { title: "SQC — Student Quality Control" },

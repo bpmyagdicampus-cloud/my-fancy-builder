@@ -27,7 +27,7 @@ export const Route = createFileRoute("/reports")({
   component: Reports,
 });
 
-type T = "month" | "day" | "student" | "progress" | "peer" | "notes";
+type T = "month" | "day" | "student" | "progress" | "peer" | "notes" | "inbox";
 
 function Reports() {
   const { profile } = useTeacher();

@@ -7,7 +7,7 @@ export type StudentUser = { id: string; name: string; login: string };
 type T = "classes" | "members" | "periods";
 
 export function SqcSetup({ classes, periods, members, students, onChanged }: {
-  classes: SqcClass[]; periods: Period[]; members: Membership[]; students: StudentUser[]; onChanged: () => void;
+  classes: SqcClass[]; periods: Period[]; members: Membership[]; students: StudentUser[]; people?: StudentUser[]; onChanged: () => void;
 }) {
   const [tab, setTab] = useState<T>("classes");
   const [note, setNote] = useState("");

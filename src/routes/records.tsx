@@ -15,7 +15,7 @@ export const Route = createFileRoute("/records")({
   validateSearch: (search: Record<string, unknown>) => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
     add: search.add === "1" || search.add === 1 ? ("1" as const) : undefined,
-  }),
+  }) as { tab?: string; add?: "1" },
   head: () => ({ meta: [
     { title: "Records — Shikshak Diary" },
     { name: "description", content: "Student assessments and exams with comments, research and other activities, reminders." },
