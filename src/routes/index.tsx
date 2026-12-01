@@ -49,6 +49,8 @@ function HomeStaff() {
   const [calTypes, setCalTypes] = useState<D.CampusCalType[]>([]);
   const [calFilter, setCalFilter] = useState("");
   const [showAllYear, setShowAllYear] = useState(false);
+  const [calPage, setCalPage] = useState(0);
+  const CAL_PAGE = 9;
   const today = todayBs();
   // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
   const progressSig = data.classes
@@ -479,8 +481,13 @@ function HomeStaff() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {filteredAnnualEvents.slice(0, 9).map((ev) => {
+        {(() => {
+          const calPages = Math.max(1, Math.ceil(filteredAnnualEvents.length / CAL_PAGE));
+          const page = Math.min(calPage, calPages - 1);
+          return (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {filteredAnnualEvents.slice(page * CAL_PAGE, page * CAL_PAGE + CAL_PAGE).map((ev) => {
             const isToday = onDay(ev, today);
             const isHol = /holiday|बिदा|vacation/i.test(ev.type);
             return (
@@ -518,6 +525,20 @@ function HomeStaff() {
             );
           })}
         </div>
+        {calPages > 1 && (
+          <div className="flex flex-row items-center justify-between gap-2 sm:flex-col sm:justify-center">
+            <button type="button" className="btn-soft !px-3 !py-1.5 text-xs" disabled={page === 0} onClick={() => setCalPage(page - 1)}>
+              ▲ पछिल्लो · Prev
+            </button>
+            <span className="text-xs text-muted-foreground">{page + 1} / {calPages}</span>
+            <button type="button" className="btn-soft !px-3 !py-1.5 text-xs" disabled={page >= calPages - 1} onClick={() => setCalPage(page + 1)}>
+              ▼ अर्को · Next
+            </button>
+          </div>
+        )}
+        </div>
+          );
+        })()}
 
         {!filteredAnnualEvents.length && (
           <div className="py-4 text-center text-xs text-muted-foreground">
