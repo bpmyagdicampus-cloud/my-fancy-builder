@@ -185,7 +185,7 @@ const toMinutes = (t?: string | null) => {
 function ReportSheet({ rows, classes, periods, actions, label, onOpen }: {
   rows: Report[]; classes: SqcClass[]; periods: Period[]; actions: Action[]; label: string; onOpen: (id: string) => void;
 }) {
-  const sorted = [...rows].sort((a, b) => b.report_date.localeCompare(a.report_date)|| a.period_no - b.period_no);
+  const sorted = [...rows].sort((a, b) => b.report_date.localeCompare(a.report_date)|| b.period_no - a.period_no);
   const info = (r: Report) => {
     const per = periodFor(periods, r.period_no, r.class_id);
     const start = toMinutes(per?.start_time), end = toMinutes(per?.end_time);
