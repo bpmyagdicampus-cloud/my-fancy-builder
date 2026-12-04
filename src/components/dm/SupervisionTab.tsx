@@ -1,82 +1,14 @@
 import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { ExistingActionsMenu } from "@/components/app/RowActions";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { RefreshCw, Save } from "lucide-react";
+import { loadSupervision, readLegacySupervision, importLegacySupervision, writeSupervisionRecord, removeSupervisionRecord, type ObservationLog, type MonthlyReviewNote, type DeptMeeting, type SupervisionTable } from "@/lib/supervision";
 import { PrintBtn, PrintHead, Signatures } from "@/components/app/ui";
 import { useTeacher } from "@/lib/store";
 import { todayBs, fmtBs } from "@/lib/bs";
 import * as C from "@/lib/campus";
 import * as D from "@/lib/dm";
-
-export type ObservationLog = {
-  id: string;
-  deptId: string;
-  year: string;
-  date: string;
-  teacherId?: string;
-  teacherName: string;
-  className: string;
-  subject: string;
-  topic: string;
-  duration: string; // e.g. ४५ मिनेट, ५० मिनेट
-  
-  // 1. शिक्षण विधि (एक भन्दा बढी टिक लगाउन सकिने)
-  methods: string[];
-  otherMethod?: string;
-  
-  // 2. शिक्षण सामग्री तथा प्रविधि (एक भन्दा बढी टिक लगाउन सकिने)
-  materials: string[];
-  otherMaterial?: string;
-  
-  // 3. समयको पालना तथा कक्षा व्यवस्थापन
-  punctuality: string; // समयमै प्रवेश र समापन / केही ढिलो / ढिलो
-  timePacing: string;  // सन्तुलित / सामान्य / असन्तुलित
-  discipline: string;  // उत्कृष्ट / राम्रो / सुधार आवश्यक
-  boardWork: string;   // सफा र बुँदागत / सामान्य / अव्यवस्थित
-  
-  // 4. विद्यार्थी सहभागिता तथा अन्तरक्रिया
-  engagementLevel: string; // उच्च (८०%+), मध्यम (५०-८०%), न्यून (<५०%)
-  questioningOpportunity: string; // प्रशस्त अवसर / सामान्य / एकपक्षीय
-  inclusiveness: string; // समान र समावेशी / सुधार आवश्यक
-  
-  // 5. सिकाइ परीक्षण तथा विद्यार्थी मूल्याङ्कन
-  assessmentMethods: string[]; // मौखिक प्रश्नोत्तर, क्विज, बोर्ड अभ्यास, आदि
-  comprehensionLevel: string;  // अधिकांशले बुझेका / मध्यम / पुनः शिक्षण आवश्यक
-  immediateFeedback: string;   // दिइएको / आंशिक / नदिइएको
-  homeworkAssigned: string;    // दिइयो / पूर्वतयारी निर्देशन / छैन
-  homeworkDetail?: string;
-  
-  // 6. गुणात्मक समीक्षा तथा पृष्ठपोषण
-  strengths: string;   // सबल पक्षहरू
-  suggestions: string; // सुधार गर्नुपर्ने क्षेत्र तथा ठोस सुझावहरू
-  
-  // 7. समग्र स्तर तथा हस्ताक्षर
-  overallGrade: "A" | "B" | "C" | "D"; // A=उत्कृष्ट, B=राम्रो, C=सन्तोषजनक, D=सुधार आवश्यक
-  observerName: string;
-  observerRole: string;
-  teacherFeedback?: string; // शिक्षकको प्रतिक्रिया
-};
-
-export type MonthlyReviewNote = {
-  teacherId: string;
-  month: string;
-  remarks: string;
-  status: "reviewed" | "pending" | "action_needed";
-  updatedAt: string;
-};
-
-export type DeptMeeting = {
-  id: string;
-  deptId: string;
-  year: string;
-  meetingNo: string;
-  date: string;
-  title: string;
-  chairperson: string;
-  presentMembers: string[];
-  agendas: string;
-  decisions: string;
-  actionPlan: string;
-};
 
 // Checkbox Options
 export const TEACHING_METHODS_OPTIONS = [
@@ -193,107 +125,71 @@ export function SupervisionTab({
     actionPlan: "",
   });
 
-  const storageKey = useMemo(() => `shikshak-dept-supervision-v2-${dept}-${year}`, [dept, year]);
-  const reviewStorageKey = useMemo(() => `shikshak-dept-monthly-reviews-${dept}-${year}`, [dept, year]);
-  const meetingsStorageKey = useMemo(() => `shikshak-dept-meetings-${dept}-${year}`, [dept, year]);
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [reload, setReload] = useState(0);
+  const savingRef = useRef(false);
+  const savedReviews = useRef<Record<string, MonthlyReviewNote>>({});
 
-  // Load department teachers & local data
   useEffect(() => {
-    if (!dept) return;
-    void D.loadDeptTeachers(dept, deptName).then((list) => {
-      setTeachers(list || []);
-    });
-
-    // 1. Observations
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setLogs(parsed);
-      } else {
-        // Fallback check legacy key
-        const legacyRaw = localStorage.getItem(`shikshak-dept-supervision-${dept}-${year}`);
-        if (legacyRaw) {
-          const parsedLegacy = JSON.parse(legacyRaw);
-          if (Array.isArray(parsedLegacy)) {
-            const upgraded = parsedLegacy.map((item) => ({
-              ...item,
-              methods: Array.isArray(item.methods) ? item.methods : item.method ? [item.method] : [TEACHING_METHODS_OPTIONS[0]],
-              materials: Array.isArray(item.materials) ? item.materials : [TEACHING_MATERIALS_OPTIONS[0]],
-              punctuality: item.punctuality || "समयमै कक्षा प्रवेश तथा समयमै समापन (Punctual entry & exit)",
-              timePacing: item.timePacing || "सन्तुलित समय विभाजन (Well-balanced pacing)",
-              discipline: item.discipline || "अनुशासित, शान्त र सिकाइमैत्री (Disciplined & conducive)",
-              boardWork: item.boardWork || "सफा, स्पष्ट र बुँदागत (Clear & well-organized)",
-              engagementLevel: item.engagementLevel || item.participation || "उच्च (८०%+ विद्यार्थी सक्रिय र जिज्ञासु)",
-              questioningOpportunity: item.questioningOpportunity || "विद्यार्थीलाई प्रशस्त अवसर र प्रोत्साहन दिइएको",
-              inclusiveness: item.inclusiveness || "सबै विद्यार्थीलाई समान र समावेशी अवसर",
-              assessmentMethods: Array.isArray(item.assessmentMethods) ? item.assessmentMethods : [FORMATIVE_ASSESSMENT_OPTIONS[0]],
-              comprehensionLevel: item.comprehensionLevel || "अधिकांश विद्यार्थीले पाठको उद्देश्य स्पष्ट बुझेको",
-              immediateFeedback: item.immediateFeedback || "तत्काल मौखिक पृष्ठपोषण दिइएको",
-              homeworkAssigned: item.homeworkAssigned || "सान्दर्भिक गृहकार्य / अभ्यास कार्य दिइयो",
-              overallGrade: item.overallGrade || "A",
-            }));
-            setLogs(upgraded);
-          }
-        } else {
-          setLogs([]);
+    let active = true;
+    setLoading(true); setReady(false); setError(""); setSaveMessage("");
+    setLogs([]); setReviewNotes({}); setMeetings([]);
+    setIsEditing(false); setIsEditingMeeting(false); setSinglePrint(null); setSinglePrintMeeting(null);
+    void (async () => {
+      if (!dept || !year) { if (active) setLoading(false); return; }
+      let importWarning = "";
+      try {
+        if (canManage) {
+          try { await importLegacySupervision(dept, year, readLegacySupervision(dept, year)); }
+          catch (e) { importWarning = `पुराना स्थानीय अभिलेख सार्न सकेन; प्रतिलिपि सुरक्षित छ। ${e instanceof Error ? e.message : String(e)}`; }
         }
-      }
-    } catch {
-      setLogs([]);
-    }
+        const [records, list] = await Promise.all([loadSupervision(dept, year), D.loadDeptTeachers(dept, deptName)]);
+        if (!active) return;
+        setLogs(records.logs); setReviewNotes(records.reviews); savedReviews.current = records.reviews;
+        setMeetings(records.meetings); setTeachers(list || []); setReady(true); setError(importWarning);
+      } catch (e) {
+        if (active) setError(`अभिलेख खोल्न सकेन। ${e instanceof Error ? e.message : String(e)}`);
+      } finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, [dept, year, deptName, canManage, reload]);
 
-    // 2. Monthly reviews
-    try {
-      const rawRev = localStorage.getItem(reviewStorageKey);
-      if (rawRev) {
-        const parsedRev = JSON.parse(rawRev);
-        if (parsedRev && typeof parsedRev === "object") setReviewNotes(parsedRev);
-      } else {
-        setReviewNotes({});
-      }
-    } catch {
-      setReviewNotes({});
-    }
-
-    // 3. Meetings
-    try {
-      const rawMeet = localStorage.getItem(meetingsStorageKey);
-      if (rawMeet) {
-        const parsedMeet = JSON.parse(rawMeet);
-        if (Array.isArray(parsedMeet)) setMeetings(parsedMeet);
-      } else {
-        setMeetings([]);
-      }
-    } catch {
-      setMeetings([]);
-    }
-  }, [dept, deptName, storageKey, reviewStorageKey, meetingsStorageKey]);
-
-  const saveLogs = (newLogs: ObservationLog[]) => {
-    setLogs(newLogs);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(newLogs));
-    } catch {
-      /* ignore */
-    }
+  const commit = async (work: () => Promise<void>): Promise<boolean> => {
+    if (!ready || !canManage || savingRef.current) return false;
+    savingRef.current = true; setSaving(true); setError(""); setSaveMessage("");
+    try { await work(); setSaveMessage("क्लाउडमा सुरक्षित भयो।"); return true; }
+    catch (e) { setError(`सुरक्षित भएन; फेरि प्रयास गर्नुहोस्। ${e instanceof Error ? e.message : String(e)}`); return false; }
+    finally { savingRef.current = false; setSaving(false); }
   };
 
-  const saveReviewNotes = (newNotes: Record<string, MonthlyReviewNote>) => {
-    setReviewNotes(newNotes);
-    try {
-      localStorage.setItem(reviewStorageKey, JSON.stringify(newNotes));
-    } catch {
-      /* ignore */
+  const saveList = async <T extends { id: string }>(table: SupervisionTable, previous: T[], next: T[]) => {
+    for (const row of next) {
+      const old = previous.find(r => r.id === row.id);
+      if (JSON.stringify(old) !== JSON.stringify(row)) await writeSupervisionRecord(table, dept, year, row.id, row, !!old);
     }
+    for (const old of previous) if (!next.some(r => r.id === old.id)) await removeSupervisionRecord(table, dept, year, old.id);
   };
-
-  const saveMeetings = (newMeetings: DeptMeeting[]) => {
-    setMeetings(newMeetings);
-    try {
-      localStorage.setItem(meetingsStorageKey, JSON.stringify(newMeetings));
-    } catch {
-      /* ignore */
+  const saveLogs = async (next: ObservationLog[]) => {
+    const ok = await commit(() => saveList("dept_supervision_logs", logs, next));
+    if (ok) setLogs(next);
+    return ok;
+  };
+  const saveMeetings = async (next: DeptMeeting[]) => {
+    const ok = await commit(() => saveList("dept_meetings", meetings, next));
+    if (ok) setMeetings(next);
+    return ok;
+  };
+  const saveReview = async (id: string, note: MonthlyReviewNote) => {
+    const old = savedReviews.current[id];
+    if (!confirmEditedSave(!!old)) return;
+    const ok = await commit(() => writeSupervisionRecord("dept_monthly_reviews", dept, year, id, note, !!old));
+    if (ok) {
+      savedReviews.current = { ...savedReviews.current, [id]: note };
+      setReviewNotes(prev => ({ ...prev, [id]: note }));
     }
   };
 
@@ -309,7 +205,7 @@ export function SupervisionTab({
 
   const editRef = useEditScroll(isEditing);
   const meetingRef = useEditScroll(isEditingMeeting);
-  const handleSaveObservation = (e: React.FormEvent) => {
+  const handleSaveObservation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.teacherName || !form.topic) {
       alert("कृपया शिक्षकको नाम र पाठ शीर्षक भर्नुहोस्।");
@@ -319,7 +215,7 @@ export function SupervisionTab({
     if (form.id && !confirmEditedSave(true)) return;
     if (form.id) {
       const updated = logs.map((l) => (l.id === form.id ? ({ ...l, ...form } as ObservationLog) : l));
-      saveLogs(updated);
+      if (!await saveLogs(updated)) return;
     } else {
       const newEntry: ObservationLog = {
         id: `obs-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -355,13 +251,13 @@ export function SupervisionTab({
         observerRole: form.observerRole || "Head of Department",
         teacherFeedback: form.teacherFeedback || "",
       };
-      saveLogs([newEntry, ...logs]);
+      if (!await saveLogs([newEntry, ...logs])) return;
     }
 
     setIsEditing(false);
   };
 
-  const handleSaveMeeting = (e: React.FormEvent) => {
+  const handleSaveMeeting = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!meetingForm.title || !meetingForm.decisions) {
       alert("कृपया बैठकको विषय र मुख्य निर्णयहरू भर्नुहोस्।");
@@ -371,7 +267,7 @@ export function SupervisionTab({
     if (meetingForm.id && !confirmEditedSave(true)) return;
     if (meetingForm.id) {
       const updated = meetings.map((m) => (m.id === meetingForm.id ? ({ ...m, ...meetingForm } as DeptMeeting) : m));
-      saveMeetings(updated);
+      if (!await saveMeetings(updated)) return;
     } else {
       const newM: DeptMeeting = {
         id: `meet-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -386,7 +282,7 @@ export function SupervisionTab({
         decisions: meetingForm.decisions || "",
         actionPlan: meetingForm.actionPlan || "",
       };
-      saveMeetings([newM, ...meetings]);
+      if (!await saveMeetings([newM, ...meetings])) return;
     }
 
     setIsEditingMeeting(false);
@@ -394,6 +290,12 @@ export function SupervisionTab({
 
   return (
     <div className="space-y-4">
+      <div className="no-print flex items-center gap-2" role="status" aria-live="polite">
+        <span className="text-sm text-muted-foreground">{loading ? "अभिलेख खोल्दै…" : saving ? "क्लाउडमा सुरक्षित गर्दै…" : saveMessage}</span>
+        <Button type="button" variant="outline" size="icon" disabled={loading || saving} title="Refresh records" aria-label="Refresh records" onClick={() => setReload(v => v + 1)}><RefreshCw className="size-4" /></Button>
+      </div>
+      {error && <p role="alert" className="no-print text-sm text-destructive">{error}</p>}
+      <fieldset disabled={loading || saving || !ready} className="min-w-0 space-y-4">
       {/* Sub-Tabs / View Switcher */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
         <div className="flex max-w-full items-center overflow-x-auto rounded-lg bg-secondary p-1 [&>button]:shrink-0">
@@ -1180,7 +1082,7 @@ export function SupervisionTab({
                                   className="btn-danger !py-1 !px-2 text-[11px]"
                                   onClick={() => {
                                     if (confirm("के तपाईं यो अवलोकन अभिलेख हटाउन निश्चित हुनुहुन्छ?")) {
-                                      saveLogs(logs.filter((x) => x.id !== l.id));
+                                      void saveLogs(logs.filter((x) => x.id !== l.id));
                                     }
                                   }}
                                 >
@@ -1286,13 +1188,14 @@ export function SupervisionTab({
                         </td>
                         <td className="p-2.5">
                           {canManage ? (
+                            <div className="flex items-start gap-2">
                             <textarea
                               rows={1}
                               className="field !text-xs w-full min-h-8"
                               placeholder="विभागीय प्रमुखको टिप्पणी वा निर्देशन लेख्नुहोस्..."
                               value={currentNote.remarks || ""}
                               onChange={(e) => {
-                                saveReviewNotes({
+                                setReviewNotes({
                                   ...reviewNotes,
                                   [noteKey]: {
                                     ...currentNote,
@@ -1302,6 +1205,10 @@ export function SupervisionTab({
                                 });
                               }}
                             />
+                            <Button type="button" variant="outline" size="icon" title="Save review" aria-label={`Save review for ${t.name}`} onClick={() => void saveReview(noteKey, { ...currentNote, updatedAt: todayBs() })}>
+                              <Save className="size-4" />
+                            </Button>
+                            </div>
                           ) : (
                             <span className="text-muted-foreground">{currentNote.remarks || "—"}</span>
                           )}
@@ -1320,14 +1227,7 @@ export function SupervisionTab({
                                     : currentNote.status === "action_needed"
                                     ? "pending"
                                     : "reviewed";
-                                saveReviewNotes({
-                                  ...reviewNotes,
-                                  [noteKey]: {
-                                    ...currentNote,
-                                    status: nextStatus,
-                                    updatedAt: todayBs(),
-                                  },
-                                });
+                                void saveReview(noteKey, { ...currentNote, status: nextStatus, updatedAt: todayBs() });
                               }}
                               title="स्थिति परिवर्तन गर्नुहोस्"
                             >
@@ -1613,7 +1513,7 @@ export function SupervisionTab({
                                   className="btn-danger !py-1 !px-2 text-[11px]"
                                   onClick={() => {
                                     if (confirm("के तपाईं यो बैठक अभिलेख हटाउन निश्चित हुनुहुन्छ?")) {
-                                      saveMeetings(meetings.filter((x) => x.id !== m.id));
+                                      void saveMeetings(meetings.filter((x) => x.id !== m.id));
                                     }
                                   }}
                                 >
@@ -1632,6 +1532,7 @@ export function SupervisionTab({
           </section>
         </>
       )}
+      </fieldset>
     </div>
   );
 }

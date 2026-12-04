@@ -36,6 +36,13 @@
       "when": 1796129812679,
       "tag": "0004_restrict_sqc_class_periods_read",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796353641263,
+      "tag": "0005_department_supervision_cloud",
+      "breakpoints": true
     }
   ]
 }

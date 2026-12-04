@@ -20,3 +20,4 @@
 - SQC Home notifications filter the persisted request opt-in and pending status through the signed-in data client; legacy issue columns remain available so merged entry fields never erase stored history implicitly.
 - Account peer observations use participant-scoped Cloud records; publish an observer's ID-linked legacy copies without overwriting shared records or removing local originals, and restrict observed-teacher updates to acknowledgement fields.
 - Entry editors share confirmation and edit-surface scrolling helpers so cancelling an edited save never writes data and opening an editor targets its actual scroll container.
+- Department supervision, review and meeting records use `src/lib/supervision.ts` and department/year-scoped Cloud tables; import missing legacy rows without overwriting shared records and retain deletion markers to prevent stale-device resurrection.

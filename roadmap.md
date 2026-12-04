@@ -24,3 +24,6 @@
 - [x] Create account-owned profiles and diary data with admin/teacher RLS.
 - [ ] Connect existing screens to Cloud, add login/logout and admin teacher selection.
 - [ ] Verify sign-in, persistence, and cross-teacher access restrictions.
+# Department record continuity
+- [ ] Store supervision, monthly reviews and meetings in Cloud with department-scoped permissions and preserve legacy copies.
+- [ ] Test save/read-back and head handover permissions; provide external-app SQL and source update files.
