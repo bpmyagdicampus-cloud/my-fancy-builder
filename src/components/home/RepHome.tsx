@@ -4,6 +4,7 @@ import { Page } from "@/components/app/ui";
 import { useCloud } from "@/lib/cloud";
 import * as D from "@/lib/dm";
 import { fmtBs, todayBs } from "@/lib/bs";
+import { BsMonthCalendar } from "@/components/home/BsMonthCalendar";
 
 /** Home for class representatives (student accounts). Same navigation as teachers: Home, SQC, My account. */
 export function RepHome() {
@@ -30,7 +31,6 @@ export function RepHome() {
 
   const sorted = [...events].sort((a, b) => a.from_date.localeCompare(b.from_date));
   const todaysCampus = sorted.filter((e) => e.from_date <= today && (e.to_date || e.from_date) >= today);
-  const upcoming = sorted.filter((e) => e.from_date > today).slice(0, 24);
 
   return (
     <Page title="Home" sub="Campus calendar and class representative tools.">
@@ -69,21 +69,13 @@ export function RepHome() {
         )}
       </section>
 
-      <section className="panel mb-4">
-        <h2 className="mb-2 text-base font-bold">Campus Annual Calendar</h2>
-        {loaded && upcoming.length === 0 && <p className="text-sm text-muted-foreground">No upcoming events.</p>}
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-          {upcoming.map((e) => (
-            <div key={e.id} className="min-w-0 rounded-lg border border-border p-2.5">
-              <div className="text-[11px] font-semibold text-primary">
-                {fmtBs(e.from_date)}
-                {e.to_date && e.to_date !== e.from_date ? ` → ${fmtBs(e.to_date)}` : ""}
-              </div>
-              <div className="break-words text-sm">{e.title}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <BsMonthCalendar
+        loading={!loaded}
+        events={events.map((event) => ({
+          id: event.id, title: event.title, type: event.event_type,
+          from: event.from_date, to: event.to_date || "", desc: event.description, isCloud: true,
+        }))}
+      />
 
       <section className="mb-4">
         <h2 className="mb-2 text-base font-bold">My classes — course completion</h2>

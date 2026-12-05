@@ -9,6 +9,8 @@ import { Dt } from "@/components/app/ui";
 import { LeaveNotices } from "@/components/app/LeaveNotices";
 import { useCloud, isStaff } from "@/lib/cloud";
 import { RepHome } from "@/components/home/RepHome";
+import { BsMonthCalendar } from "@/components/home/BsMonthCalendar";
+import { Button } from "@/components/ui/button";
 import * as C from "@/lib/campus";
 import * as D from "@/lib/dm";
 
@@ -46,11 +48,7 @@ function HomeStaff() {
   const lk = C.useLookup();
   const [actSum, setActSum] = useState<D.ActionSummary | null>(null);
   const [campusEvents, setCampusEvents] = useState<D.CampusAnnualEvent[]>([]);
-  const [calTypes, setCalTypes] = useState<D.CampusCalType[]>([]);
-  const [calFilter, setCalFilter] = useState("");
-  const [showAllYear, setShowAllYear] = useState(false);
-  const [calPage, setCalPage] = useState(0);
-  const CAL_PAGE = 9;
+  const [calendarLoading, setCalendarLoading] = useState(true);
   const today = todayBs();
   // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
   const progressSig = data.classes
@@ -95,10 +93,11 @@ function HomeStaff() {
   const headDepts = lk.heads.filter((h) => h.user_id === cl.userId).map((h) => h.department_id);
 
   useEffect(() => {
-    void Promise.all([D.loadCampusAnnualEvents(), D.loadCalTypes()]).then(([evList, tList]) => {
-      setCampusEvents(evList);
-      setCalTypes(tList);
+    let live = true;
+    void D.loadCampusAnnualEvents().then((evList) => {
+      if (live) { setCampusEvents(evList); setCalendarLoading(false); }
     });
+    return () => { live = false; };
   }, []);
 
   useEffect(() => {
@@ -167,12 +166,6 @@ function HomeStaff() {
   );
 
   const upcomingAnnualEvents = mergedAnnualEvents.filter((e) => normBs(e.to || e.from) >= normBs(today));
-  const targetAnnualEvents =
-    showAllYear || upcomingAnnualEvents.length === 0 ? mergedAnnualEvents : upcomingAnnualEvents;
-  const filteredAnnualEvents = calFilter
-    ? targetAnnualEvents.filter((e) => e.type === calFilter)
-    : targetAnnualEvents;
-
   // Exact unique events active for today:
   const todayEvMap = new Map<string, typeof mergedAnnualEvents[0]>();
   for (const e of mergedAnnualEvents) {
@@ -422,143 +415,11 @@ function HomeStaff() {
         managedDeptIds={admin ? null : headDepts}
       />
 
-      {/* Campus Annual Calendar — 2 per row on mobile, 3 on tablet/desktop */}
-      <section className="panel mb-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
-          <div>
-            <h2 className="text-base font-bold sm:text-lg">Campus Annual Calendar</h2>
-            <p className="text-xs text-muted-foreground">
-              क्याम्पस प्रशासनद्वारा निर्धारित वार्षिक शैक्षिक कार्यक्रम, परीक्षा र बिदाहरू
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {mergedAnnualEvents.length > 0 && (
-              <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
-                <button
-                  type="button"
-                  className={`rounded px-2.5 py-1 text-xs transition-colors ${
-                    !showAllYear && upcomingAnnualEvents.length > 0
-                      ? "bg-primary font-semibold text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                  onClick={() => setShowAllYear(false)}
-                >
-                  आगामी ({upcomingAnnualEvents.length})
-                </button>
-                <button
-                  type="button"
-                  className={`rounded px-2.5 py-1 text-xs transition-colors ${
-                    showAllYear || upcomingAnnualEvents.length === 0
-                      ? "bg-primary font-semibold text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                  onClick={() => setShowAllYear(true)}
-                >
-                  वर्षभरिका सबै ({mergedAnnualEvents.length})
-                </button>
-              </div>
-            )}
-
-            {calTypes.length > 0 && (
-              <select
-                className="field !h-8 !w-auto !py-0 !text-xs"
-                value={calFilter}
-                onChange={(e) => setCalFilter(e.target.value)}
-              >
-                <option value="">All types · सबै प्रकार ({targetAnnualEvents.length})</option>
-                {calTypes.map((t) => (
-                  <option key={t.id} value={t.name}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            {admin && (
-              <Link to="/setup" className="btn-soft !px-2.5 !py-1 text-xs">
-                Manage in Setup →
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {(() => {
-          const calPages = Math.max(1, Math.ceil(filteredAnnualEvents.length / CAL_PAGE));
-          const page = Math.min(calPage, calPages - 1);
-          return (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {filteredAnnualEvents.slice(page * CAL_PAGE, page * CAL_PAGE + CAL_PAGE).map((ev) => {
-            const isToday = onDay(ev, today);
-            const isHol = /holiday|बिदा|vacation/i.test(ev.type);
-            return (
-              <div
-                key={ev.id}
-                className={`min-w-0 rounded-lg border p-2.5 text-xs ${
-                  isToday
-                    ? "border-primary bg-primary/10 shadow-sm"
-                    : isHol
-                    ? "border-destructive/30 bg-destructive/5"
-                    : "border-border bg-card"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      isHol
-                        ? "bg-destructive text-destructive-foreground"
-                        : "bg-secondary text-secondary-foreground"
-                    }`}
-                  >
-                    {ev.type}
-                  </span>
-                  {isToday && <span className="shrink-0 font-bold text-primary">आज</span>}
-                  {!sanePeriod(ev) && <span className="shrink-0 font-bold text-amber-700">मिति मिलाउनुहोस् (Fix date)</span>}
-                </div>
-                <div className="mt-1.5 truncate font-bold text-sm text-foreground" title={ev.title}>
-                  {ev.title}
-                </div>
-                <div className="mt-0.5 truncate font-medium text-muted-foreground">
-                  📅 {fmtBs(ev.from)}
-                  {ev.to && ev.to !== ev.from && ` → ${fmtBs(ev.to)}`}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {calPages > 1 && (
-          <div className="flex flex-row items-center justify-between gap-2 sm:flex-col sm:justify-center">
-            <button type="button" className="btn-soft !px-3 !py-1.5 text-xs" disabled={page === 0} onClick={() => setCalPage(page - 1)}>
-              ▲ पछिल्लो · Prev
-            </button>
-            <span className="text-xs text-muted-foreground">{page + 1} / {calPages}</span>
-            <button type="button" className="btn-soft !px-3 !py-1.5 text-xs" disabled={page >= calPages - 1} onClick={() => setCalPage(page + 1)}>
-              ▼ अर्को · Next
-            </button>
-          </div>
-        )}
-        </div>
-          );
-        })()}
-
-        {!filteredAnnualEvents.length && (
-          <div className="py-4 text-center text-xs text-muted-foreground">
-            {mergedAnnualEvents.length > 0 && !showAllYear ? (
-              <p>
-                आगामी मितिमा कुनै नयाँ कार्यक्रम छैन।{" "}
-                <button
-                  type="button"
-                  className="ml-1 font-semibold text-primary underline"
-                  onClick={() => setShowAllYear(true)}
-                >
-                  View all events ({mergedAnnualEvents.length})
-                </button>
-              </p>
-            ) : (
-              <p>क्याम्पस वार्षिक क्यालेन्डरमा हाल कुनै कार्यक्रम भेटिएन।</p>
-            )}
-          </div>
-        )}
-      </section>
+      <BsMonthCalendar
+        events={mergedAnnualEvents}
+        loading={calendarLoading}
+        management={admin ? <Button asChild variant="outline" size="sm"><Link to="/setup">Manage in Setup</Link></Button> : undefined}
+      />
 
       {/* My Classes — 2 columns on mobile, 3 on desktop */}
       <h2 className="mb-2 text-lg font-bold">My classes — course completion</h2>

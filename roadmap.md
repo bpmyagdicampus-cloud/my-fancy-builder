@@ -27,3 +27,7 @@
 # Department record continuity
 - [ ] Store supervision, monthly reviews and meetings in Cloud with department-scoped permissions and preserve legacy copies.
 - [ ] Test save/read-back and head handover permissions; provide external-app SQL and source update files.
+
+# Home monthly calendar
+- [x] Show the current BS month, weekdays, astronomical tithi and existing campus events on staff and representative Home.
+- [x] Support month arrows, horizontal swipe/scroll, Today and day details; 13 targeted tests pass and signed-in staff/representative checks pass at desktop, 508px and 360px widths. Existing event details read back without changing records.

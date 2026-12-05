@@ -21,3 +21,4 @@
 - Account peer observations use participant-scoped Cloud records; publish an observer's ID-linked legacy copies without overwriting shared records or removing local originals, and restrict observed-teacher updates to acknowledgement fields.
 - Entry editors share confirmation and edit-surface scrolling helpers so cancelling an edited save never writes data and opening an editor targets its actual scroll container.
 - Department supervision, review and meeting records use `src/lib/supervision.ts` and department/year-scoped Cloud tables; import missing legacy rows without overwriting shared records and retain deletion markers to prevent stale-device resurrection.
+- Home calendars share `month-calendar.ts` and `BsMonthCalendar`; reuse existing event reads and compute tithi with Astronomy Engine at Kathmandu sunrise so no new database or unverified panchang feed is required.
