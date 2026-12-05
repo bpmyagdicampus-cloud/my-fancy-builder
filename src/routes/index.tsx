@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useTeacher, studentsOf, updateData, uid } from "@/lib/store";
+import { useTeacher, presentCountOf, updateData, uid } from "@/lib/store";
 import { looksLikeSameEvent } from "@/lib/events";
 import { todayBs, fmtBs, inRange, normBs } from "@/lib/bs";
 import { pct, totalLhDone } from "@/lib/progress";
@@ -19,9 +19,16 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Shikshak Diary — शिक्षक डायरी" },
-      { name: "description", content: "Daily teaching diary, lesson plans, student attendance, assessments and printable monthly reports for teachers in Nepal." },
+      {
+        name: "description",
+        content:
+          "Daily teaching diary, lesson plans, student attendance, assessments and printable monthly reports for teachers in Nepal.",
+      },
       { property: "og:title", content: "Shikshak Diary — शिक्षक डायरी" },
-      { property: "og:description", content: "Daily teaching diary, lesson plans, attendance, assessments and monthly reports." },
+      {
+        property: "og:description",
+        content: "Daily teaching diary, lesson plans, attendance, assessments and monthly reports.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -54,7 +61,10 @@ function HomeStaff() {
   // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
   const progressSig = data.classes
     .filter((c) => !c.closed)
-    .map((c) => `${c.name}|${c.subject}|${c.code}|${c.totalLh}|${totalLhDone(data.diary, c.id)}|${data.diary.filter((e) => e.classId === c.id).length}`)
+    .map(
+      (c) =>
+        `${c.name}|${c.subject}|${c.code}|${c.totalLh}|${totalLhDone(data.diary, c.id)}|${data.diary.filter((e) => e.classId === c.id).length}`,
+    )
     .join(";");
   useEffect(() => {
     if (!profile || !progressSig) return;
@@ -82,7 +92,9 @@ function HomeStaff() {
   const saveSpecial = () => {
     const t = spTitle.trim();
     if (!t) return;
-    updateData((d) => { d.cal.push({ id: uid(), type: "Event", title: t, from: today, to: today }); });
+    updateData((d) => {
+      d.cal.push({ id: uid(), type: "Event", title: t, from: today, to: today });
+    });
     void D.addSpecialEvent(t, today).then((r) => {
       if (!r.ok) alert(`Saved on this device, but not shared with students: ${r.error}`);
     });
@@ -96,9 +108,14 @@ function HomeStaff() {
   useEffect(() => {
     let live = true;
     void D.loadCampusAnnualEvents().then((evList) => {
-      if (live) { setCampusEvents(evList); setCalendarLoading(false); }
+      if (live) {
+        setCampusEvents(evList);
+        setCalendarLoading(false);
+      }
     });
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -113,7 +130,11 @@ function HomeStaff() {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="panel py-10">
-          <img src="/icon-192.png" alt="शिक्षक डायरी" className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-sm" />
+          <img
+            src="/icon-192.png"
+            alt="शिक्षक डायरी"
+            className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-sm"
+          />
           <h1 className="font-display text-4xl text-primary sm:text-5xl">Shikshak Diary</h1>
           <p className="mt-1 text-sm font-semibold tracking-wide text-muted-foreground">
             Teacher's Diary · Academic Management System
@@ -154,7 +175,7 @@ function HomeStaff() {
     })),
   ];
 
-  const mergedAnnualEventsMap = new Map<string, typeof allRawEvents[0]>();
+  const mergedAnnualEventsMap = new Map<string, (typeof allRawEvents)[0]>();
   for (const e of allRawEvents) {
     if (!e.title || !e.from) continue;
     const key = `${e.title.toLowerCase()}|${e.from}|${e.to || ""}`;
@@ -162,13 +183,14 @@ function HomeStaff() {
       mergedAnnualEventsMap.set(key, e);
     }
   }
-  const mergedAnnualEvents = Array.from(mergedAnnualEventsMap.values()).sort((a, b) =>
-    (sanePeriod(a) ? 0 : 1) - (sanePeriod(b) ? 0 : 1) || normBs(a.from).localeCompare(normBs(b.from))
+  const mergedAnnualEvents = Array.from(mergedAnnualEventsMap.values()).sort(
+    (a, b) =>
+      (sanePeriod(a) ? 0 : 1) - (sanePeriod(b) ? 0 : 1) ||
+      normBs(a.from).localeCompare(normBs(b.from)),
   );
 
-  const upcomingAnnualEvents = mergedAnnualEvents.filter((e) => normBs(e.to || e.from) >= normBs(today));
   // Exact unique events active for today:
-  const todayEvMap = new Map<string, typeof mergedAnnualEvents[0]>();
+  const todayEvMap = new Map<string, (typeof mergedAnnualEvents)[0]>();
   for (const e of mergedAnnualEvents) {
     if (onDay(e, today)) {
       const k = e.title.toLowerCase();
@@ -190,9 +212,9 @@ function HomeStaff() {
     .sort((a, b) => a.d.localeCompare(b.d))
     .slice(0, 8);
 
-  const actCounts = ACT_CATS.map((c) => [c, data.acts.filter((a) => a.category === c).length] as const).filter(
-    ([, n]) => n > 0
-  );
+  const actCounts = ACT_CATS.map(
+    (c) => [c, data.acts.filter((a) => a.category === c).length] as const,
+  ).filter(([, n]) => n > 0);
 
   const hasAlerts =
     !!actSum &&
@@ -204,37 +226,67 @@ function HomeStaff() {
 
   // KPI metrics
   const openClasses = data.classes.filter((c) => !c.closed);
-  const totalStudentsCount = openClasses.reduce((sum, c) => sum + studentsOf(c).length, 0);
   const totalPlannedLh = openClasses.reduce((sum, c) => sum + (Number(c.totalLh) || 0), 0);
   const totalDoneLh = openClasses.reduce((sum, c) => sum + totalLhDone(data.diary, c.id), 0);
   const overallCoursePct = pct(totalDoneLh, totalPlannedLh);
   const todayDiaryEntries = data.diary.filter((d) => d.date === today);
-  const todayLhCount = todayDiaryEntries.reduce((sum, d) => sum + (Number(d.lh) || 0), 0);
+  const todayLhCount = todayDiaryEntries.reduce(
+    (sum, d) => sum + (d.notHeld ? 0 : Number(d.lh) || 0),
+    0,
+  );
+  /** One short line per class taught today. */
+  const todayLines = todayDiaryEntries.map((e) => {
+    const c = data.classes.find((x) => x.id === e.classId);
+    return {
+      id: e.id,
+      cls: [c?.name, c?.subject].filter(Boolean).join(" · ") || "Class",
+      topic: (e.topic || "").trim(),
+      lh: Number(e.lh) || 0,
+      notHeld: e.notHeld,
+      present: presentCountOf(e),
+      total: e.total || 0,
+    };
+  });
+  /** Pending reminders from today onwards; the Today's Diary card shows them only when there are any. */
+  const pendingReminders = data.reminders
+    .filter((r) => r.date >= today && r.status !== "Done")
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
+    .slice(0, 3);
+  const barColor = (p: number) =>
+    p >= 67 ? "bg-emerald-500" : p >= 34 ? "bg-sky-500" : "bg-amber-500";
 
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
       {/* Hero Banner: Large Campus Name + Campus Address underneath */}
-      <section className="panel mb-5 bg-gradient-to-br from-secondary to-card">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-blue-300/30 bg-gradient-to-br from-blue-950 via-blue-800 to-cyan-600 p-4 text-white shadow-lg shadow-blue-900/20 sm:p-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-cyan-300/20 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-blue-400/20 blur-3xl"
+        />
+        <div className="relative flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-primary sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-white drop-shadow sm:text-3xl">
               {profile.campus || "MYAGDI MULTIPLE CAMPUS"}
             </h1>
             {profile.address && (
-              <div className="text-xs font-medium text-muted-foreground sm:text-sm">
+              <div className="text-xs font-medium text-cyan-100 sm:text-sm">
                 📍 {profile.address}
               </div>
             )}
 
-            <div className="mt-2 border-t border-border/60 pt-2">
-              <div className="text-lg font-bold text-foreground sm:text-xl">{profile.name}</div>
-              <div className="text-xs text-muted-foreground sm:text-sm">
+            <div className="mt-2 border-t border-white/25 pt-2">
+              <div className="text-lg font-bold text-white sm:text-xl">{profile.name}</div>
+              <div className="text-xs text-blue-100 sm:text-sm">
                 {profile.designation}
                 {profile.dept && ` · ${profile.dept}`}
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-blue-50 sm:text-sm">
               <span>
                 Today: <b>{fmtBs(today)}</b>
               </span>
@@ -255,7 +307,7 @@ function HomeStaff() {
                 <button
                   type="button"
                   title="आजको विशेष कार्यक्रम थप्न थिच्नुहोस्"
-                  className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm hover:bg-slate-600"
+                  className="rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm hover:bg-white/25"
                   onClick={() => setSpOpen(true)}
                 >
                   आजको विशेष कार्यक्रम: छैन
@@ -269,101 +321,189 @@ function HomeStaff() {
                     value={spTitle}
                     autoFocus
                     onChange={(e) => setSpTitle(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") saveSpecial(); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveSpecial();
+                    }}
                   />
-                  <button type="button" className="btn !py-1 text-xs" disabled={!spTitle.trim()} onClick={saveSpecial}>Save</button>
-                  <button type="button" className="btn-soft !py-1 text-xs" onClick={() => { setSpOpen(false); setSpTitle(""); }}>Cancel</button>
+                  <button
+                    type="button"
+                    className="btn !py-1 text-xs"
+                    disabled={!spTitle.trim()}
+                    onClick={saveSpecial}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-soft !py-1 text-xs"
+                    onClick={() => {
+                      setSpOpen(false);
+                      setSpTitle("");
+                    }}
+                  >
+                    Cancel
+                  </button>
                 </div>
               )}
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Link to="/diary" className="btn">
+            <Link to="/diary" className="btn !bg-white !text-blue-900 shadow-md hover:!bg-blue-50">
               + Today's diary
             </Link>
-            <Link to="/records" search={{ tab: "notes", add: "1" }} className="btn-soft">
+            <Link
+              to="/records"
+              search={{ tab: "notes", add: "1" }}
+              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+            >
               + Today's note
             </Link>
-            <Link to="/reports" className="btn-soft">
+            <Link
+              to="/reports"
+              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+            >
               Monthly report
             </Link>
-            <Link to="/department" className="btn-soft">
+            <Link
+              to="/department"
+              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+            >
               Department
             </Link>
-            <Link to="/sqc" className="btn-soft">
+            <Link
+              to="/sqc"
+              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+            >
               SQC
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 4 Uniform, Balanced KPI Cards (2x2 on mobile, 4 equal columns on desktop) */}
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Link to="/setup" className="kpi-card flex min-w-0 flex-col justify-between">
-          <div>
-            <div className="text-xs font-semibold text-muted-foreground">सक्रिय कक्षा र विषय · Classes</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-extrabold text-primary">{openClasses.length}</span>
-              <span className="chip">{totalStudentsCount} विद्यार्थी</span>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-muted-foreground">कुल दर्ता भएका सक्रिय विषयहरू</div>
-        </Link>
-
-        {/* Course Progress Card with Per-Class Mini Bar Charts fitting inside the same card size */}
-        <Link to="/reports" className="kpi-card flex min-w-0 flex-col justify-between">
-          <div className="flex items-baseline justify-between gap-1">
-            <span className="truncate text-xs font-semibold text-muted-foreground">कुल कोर्स प्रगति</span>
-            <span className="shrink-0 text-sm font-extrabold text-primary">
-              {overallCoursePct}% <span className="text-[11px] font-normal text-muted-foreground">({totalDoneLh}/{totalPlannedLh})</span>
+      {/* Course completion (per class) + Today's diary summary */}
+      <section className="mb-5 grid gap-3 lg:grid-cols-5">
+        <div className="kpi-card min-w-0 border-t-4 !border-t-teal-500 bg-gradient-to-br from-white via-white to-teal-50 lg:col-span-3">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <Link
+              to="/reports"
+              className="truncate text-sm font-bold text-foreground hover:underline"
+            >
+              कुल कोर्स प्रगति · Course completion
+            </Link>
+            <span className="shrink-0 text-lg font-extrabold text-teal-700">
+              {overallCoursePct}%{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                ({totalDoneLh}/{totalPlannedLh} LH)
+              </span>
             </span>
           </div>
-          <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto pr-0.5">
+          <div className="grid gap-2 sm:grid-cols-2">
             {openClasses.map((c) => {
               const done = totalLhDone(data.diary, c.id);
               const p = pct(done, c.totalLh);
+              const n = data.diary.filter((e) => e.classId === c.id).length;
               return (
-                <div key={c.id} className="flex items-center gap-1.5 text-[11px]">
-                  <span className="w-20 shrink-0 truncate font-medium text-foreground" title={`${c.name} · ${c.subject}`}>
-                    {c.name}
-                  </span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <Link
+                  to="/plans"
+                  key={c.id}
+                  className="block min-w-0 rounded-lg border border-border/70 bg-white/80 px-3 py-2 transition hover:border-teal-500 hover:shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-foreground">{c.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {c.subject} {c.code}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold text-primary">{p}%</span>
+                  </div>
+                  <div className="my-1.5 h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.max(p, done > 0 ? 5 : 0)}%` }}
+                      className={`h-full rounded-full ${barColor(p)}`}
+                      style={{ width: `${Math.max(p, done > 0 ? 4 : 0)}%` }}
                     />
                   </div>
-                  <span className="w-7 shrink-0 text-right font-bold text-primary">{p}%</span>
-                </div>
+                  <div className="truncate text-[11px] text-muted-foreground">
+                    {done} / {c.totalLh} LH · {n} classes taken
+                  </div>
+                </Link>
               );
             })}
-            {!openClasses.length && <div className="text-xs text-muted-foreground">कुनै कक्षा छैन</div>}
+            {!openClasses.length && (
+              <p className="col-span-full text-sm text-muted-foreground">
+                No classes yet — add your classes in{" "}
+                <Link to="/setup" className="underline">
+                  Setup
+                </Link>
+                .
+              </p>
+            )}
           </div>
-        </Link>
+        </div>
 
-        <Link to="/diary" className="kpi-card flex min-w-0 flex-col justify-between">
-          <div>
-            <div className="text-xs font-semibold text-muted-foreground">आजको अध्यापन · Today's Diary</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-extrabold text-foreground">{todayDiaryEntries.length}</span>
-              <span className="chip">{todayLhCount} LH आज</span>
-            </div>
+        <div className="kpi-card flex min-w-0 flex-col border-t-4 !border-t-amber-400 bg-gradient-to-br from-white via-white to-amber-50 lg:col-span-2">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <Link
+              to="/diary"
+              className="truncate text-sm font-bold text-foreground hover:underline"
+            >
+              आजको अध्यापन · Today's Diary
+            </Link>
+            <span className="chip shrink-0 !border-amber-300 !bg-amber-100 text-amber-900">
+              {todayDiaryEntries.length} कक्षा · {todayLhCount} LH
+            </span>
           </div>
-          <div className="mt-2 text-xs text-muted-foreground">
+          {todayLines.length > 0 ? (
+            <ul className="space-y-1 text-sm">
+              {todayLines.map((l) => (
+                <li
+                  key={l.id}
+                  className="flex items-baseline justify-between gap-2 rounded-md bg-white/80 px-2 py-1"
+                >
+                  <span
+                    className="min-w-0 truncate"
+                    title={`${l.cls}${l.topic ? ` — ${l.topic}` : ""}`}
+                  >
+                    <b>{l.cls}</b>
+                    {l.topic && <span className="text-muted-foreground"> — {l.topic}</span>}
+                  </span>
+                  <span
+                    className={`shrink-0 whitespace-nowrap text-xs font-semibold ${l.notHeld ? "text-destructive" : "text-muted-foreground"}`}
+                  >
+                    {l.notHeld
+                      ? `${l.notHeld === "TA" ? "शिक्षक अनुपस्थित" : "विद्यार्थी अनुपस्थित"}`
+                      : `${l.lh} LH · ${l.present}/${l.total}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">आज अहिलेसम्म डायरी भरिएको छैन।</p>
+          )}
+          {pendingReminders.length > 0 && (
+            <div className="mt-3 border-t border-amber-200 pt-2">
+              <div className="mb-1 text-xs font-bold text-amber-800">रिमाइन्डर · Reminders</div>
+              <ul className="space-y-0.5 text-sm">
+                {pendingReminders.map((r) => (
+                  <li key={r.id} className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {r.time ? `${r.time} · ` : ""}
+                      {r.title}
+                    </span>
+                    {r.date !== today && (
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                        <Dt d={r.date} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="mt-auto pt-2 text-xs text-muted-foreground">
             कुल डायरी रेकर्ड: <b>{data.diary.length}</b>
           </div>
-        </Link>
-
-        <div className="kpi-card flex min-w-0 flex-col justify-between">
-          <div>
-            <div className="text-xs font-semibold text-muted-foreground">आगामी कार्यक्रम र कार्य · Upcoming</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-extrabold text-primary">{upcomingAnnualEvents.length}</span>
-              <span className="chip">{upcomingReminders.length} रिमाइन्डर</span>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-muted-foreground">क्याम्पस वार्षिक पात्रो र कार्यसूची</div>
         </div>
       </section>
 
@@ -420,46 +560,14 @@ function HomeStaff() {
         events={mergedAnnualEvents}
         loading={calendarLoading}
         weeklyOff={weeklyOffOf(data)}
-        management={admin ? <Button asChild variant="outline" size="sm"><Link to="/setup">Manage in Setup</Link></Button> : undefined}
+        management={
+          admin ? (
+            <Button asChild variant="outline" size="sm">
+              <Link to="/setup">Manage in Setup</Link>
+            </Button>
+          ) : undefined
+        }
       />
-
-      {/* My Classes — 2 columns on mobile, 3 on desktop */}
-      <h2 className="mb-2 text-lg font-bold">My classes — course completion</h2>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {openClasses.map((c) => {
-          const done = totalLhDone(data.diary, c.id);
-          const p = pct(done, c.totalLh);
-          const n = data.diary.filter((e) => e.classId === c.id).length;
-          return (
-            <Link
-              to="/plans"
-              key={c.id}
-              className="panel block min-w-0 transition hover:border-primary"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-bold text-foreground">{c.name}</div>
-                  <div className="truncate text-xs text-muted-foreground sm:text-sm">
-                    {c.subject} {c.code}
-                  </div>
-                </div>
-                <span className="chip shrink-0 font-bold text-primary">{p}%</span>
-              </div>
-              <div className="my-2 h-2 overflow-hidden rounded bg-muted">
-                <div className="h-full bg-primary" style={{ width: `${p}%` }} />
-              </div>
-              <div className="truncate text-xs text-muted-foreground">
-                {done} / {c.totalLh} LH · {p}% · {n} classes taken
-              </div>
-            </Link>
-          );
-        })}
-        {!openClasses.length && (
-          <p className="col-span-full text-sm text-muted-foreground">
-            No classes yet — add your classes in <Link to="/setup" className="underline">Setup</Link>.
-          </p>
-        )}
-      </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="panel">
@@ -489,7 +597,11 @@ function HomeStaff() {
             ))}
             {!actCounts.length && (
               <span className="text-sm text-muted-foreground">
-                None yet — add in <Link to="/records" className="underline">Records</Link>.
+                None yet — add in{" "}
+                <Link to="/records" className="underline">
+                  Records
+                </Link>
+                .
               </span>
             )}
           </div>
