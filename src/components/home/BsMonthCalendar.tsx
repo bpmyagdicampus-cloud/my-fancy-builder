@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Grid2X2, List, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BS_MONTHS, bsToAd, fmtBs, normBs, WEEKDAYS } from "@/lib/bs";
-import { bsMonthDays, currentBsMonth, eventsOnBsDay, nepalTodayBs, shiftBsMonth, tithiOnBsDay, type CalendarEvent } from "@/lib/month-calendar";
+import { BS_MONTHS_NE, bsToAd, fmtBs, normBs, npDigits, WEEKDAYS, WEEKDAYS_NE, WEEKDAYS_NE_SHORT } from "@/lib/bs";
+import { DEFAULT_WEEKLY_OFF } from "@/lib/migrate";
+import { adDayLabel, adMonthRange, bsMonthDays, currentBsMonth, eventsOnBsDay, nepalTodayBs, shiftBsMonth, tithiOnBsDay, type CalendarEvent } from "@/lib/month-calendar";
 
-export function BsMonthCalendar({ events, loading = false, management }: {
+export function BsMonthCalendar({ events, loading = false, management, weeklyOff = DEFAULT_WEEKLY_OFF }: {
   events: CalendarEvent[];
   loading?: boolean;
   management?: React.ReactNode;
+  /** Weekdays ("Sun".."Sat") shown red as weekly holidays; comes from Setup → Weekly holidays. */
+  weeklyOff?: string[];
 }) {
   const [today, setToday] = useState(nepalTodayBs);
   const [month, setMonth] = useState(() => currentBsMonth(today));
@@ -23,6 +26,12 @@ export function BsMonthCalendar({ events, loading = false, management }: {
     return () => window.clearInterval(timer);
   }, []);
   const { days, offset } = useMemo(() => bsMonthDays(month.y, month.m0), [month.y, month.m0]);
+  const weeks = useMemo(() => {
+    const cells: ((typeof days)[number] | null)[] = [...Array.from({ length: offset }, () => null), ...days];
+    while (cells.length % 7) cells.push(null);
+    return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  }, [days, offset]);
+  const adRange = useMemo(() => adMonthRange(month.y, month.m0), [month.y, month.m0]);
   const visible = useMemo(() => events.filter((e) => !filter || e.type === filter), [events, filter]);
   const types = [...new Set(events.map((e) => e.type))].sort();
   const selectedEvents = selected ? eventsOnBsDay(events, selected) : [];
@@ -56,7 +65,10 @@ export function BsMonthCalendar({ events, loading = false, management }: {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" title="Previous month" aria-label="Previous month" disabled={month.y === 2000 && month.m0 === 0} onClick={() => move(-1)}><ChevronLeft /></Button>
-          <h3 className="w-36 text-center text-base font-bold" aria-live="polite">{BS_MONTHS[month.m0]} {month.y}</h3>
+          <h3 className="w-44 text-center leading-tight" aria-live="polite" aria-label={`${BS_MONTHS_NE[month.m0]} ${month.y}, ${adRange}`}>
+            <span className="block text-xl font-bold text-primary sm:text-2xl">{BS_MONTHS_NE[month.m0]} {npDigits(month.y)}</span>
+            <span className="block text-xs font-medium text-muted-foreground sm:text-sm">{adRange}</span>
+          </h3>
           <Button variant="ghost" size="icon" title="Next month" aria-label="Next month" disabled={month.y === 2090 && month.m0 === 11} onClick={() => move(1)}><ChevronRight /></Button>
           <Button variant="outline" size="sm" onClick={() => setMonth(currentBsMonth(today))}>Today</Button>
         </div>
@@ -67,7 +79,7 @@ export function BsMonthCalendar({ events, loading = false, management }: {
       </div>
       {loading && <p className="mb-2 text-xs text-muted-foreground" role="status">कार्यक्रम लोड हुँदैछन्…</p>}
       {mode === "grid" ? <div
-        className="touch-pan-y select-none border-l border-t border-border"
+        className="touch-pan-y select-none"
         data-calendar-grid
         onTouchStart={(e) => {
           const point = e.touches[0];
@@ -95,30 +107,48 @@ export function BsMonthCalendar({ events, loading = false, management }: {
           }
         }}
       >
-        <div className="grid grid-cols-7 bg-muted">
-          {WEEKDAYS.map((day, i) => <div key={day} className={`border-b border-r border-border py-2 text-center text-xs font-semibold ${i === 6 ? "text-destructive" : "text-muted-foreground"}`}>{day}</div>)}
-        </div>
-        <div className="grid grid-cols-7">
-          {Array.from({ length: offset }, (_, i) => <div key={`blank-${i}`} aria-hidden className="h-28 border-b border-r border-border bg-muted/30 sm:h-32" />)}
-          {days.map((day) => {
-            const dayEvents = eventsOnBsDay(visible, day.key);
-            const isToday = day.key === today;
-            const holiday = dayEvents.some((e) => /holiday|vacation|बिदा/i.test(e.type));
-            return <Button
-              key={day.key} variant="ghost" title={`${fmtBs(day.key)} · ${day.tithi.label}`}
-              aria-label={`${fmtBs(day.key)}, ${WEEKDAYS[day.weekday]}, ${day.tithi.label}, ${dayEvents.length} events`}
-              aria-current={isToday ? "date" : undefined}
-              onClick={() => openDay(day.key)}
-              className={`!h-28 min-w-0 !flex-col !items-stretch !justify-start !gap-0 overflow-hidden !whitespace-normal !rounded-none border-b border-r border-border !px-1 !py-1.5 text-left sm:!h-32 sm:!px-2 ${isToday ? "bg-accent ring-1 ring-inset ring-primary" : "bg-card"}`}
-            >
-              <span className={`mb-0.5 block text-base font-bold ${day.weekday === 6 || holiday ? "text-destructive" : "text-foreground"}`}>{day.day}</span>
-              <span className="block truncate text-[10px] leading-4 text-muted-foreground" title={day.tithi.label}>{day.tithi.name}</span>
-              {dayEvents.slice(0, 2).map((event) => <span key={`${event.isCloud}-${event.id}`} className="mt-0.5 block truncate border-l-2 border-primary pl-1 text-[10px] leading-4 text-primary" title={event.title}>{event.title}</span>)}
-              {dayEvents.length > 2 && <span className="text-[10px] leading-4 text-muted-foreground">+{dayEvents.length - 2}</span>}
-            </Button>;
-          })}
-          {Array.from({ length: (7 - (offset + days.length) % 7) % 7 }, (_, i) => <div key={`end-${i}`} aria-hidden className="h-28 border-b border-r border-border bg-muted/30 sm:h-32" />)}
-        </div>
+        <table className="w-full table-fixed border-collapse">
+          <thead>
+            <tr>
+              {WEEKDAYS.map((key, i) => <th
+                key={key} scope="col" title={WEEKDAYS_NE[i]}
+                className={`border border-white/30 px-0.5 py-2.5 text-center text-sm font-bold text-white sm:text-base ${weeklyOff.includes(key) ? "bg-destructive" : "bg-blue-700"}`}
+              >
+                <span className="sm:hidden">{WEEKDAYS_NE_SHORT[i]}</span>
+                <span className="hidden sm:inline">{WEEKDAYS_NE[i]}</span>
+              </th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, w) => <tr key={w}>
+              {week.map((day, i) => {
+                if (!day) return <td key={`blank-${w}-${i}`} aria-hidden className="h-28 border border-border bg-muted-foreground/15 sm:h-32" />;
+                const dayEvents = eventsOnBsDay(visible, day.key);
+                const isToday = day.key === today;
+                const holiday = dayEvents.some((e) => /holiday|vacation|बिदा/i.test(e.type));
+                const off = weeklyOff.includes(WEEKDAYS[day.weekday]!);
+                return <td key={day.key} className="relative h-28 border border-border p-0 sm:h-32">
+                  <button
+                    type="button"
+                    title={`${fmtBs(day.key)} · ${day.tithi.label}`}
+                    aria-label={`${fmtBs(day.key)}, ${WEEKDAYS[day.weekday]}, ${day.tithi.label}, ${dayEvents.length} events`}
+                    aria-current={isToday ? "date" : undefined}
+                    onClick={() => openDay(day.key)}
+                    className={`absolute inset-0 flex min-w-0 flex-col items-stretch overflow-hidden px-1 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2 ${isToday ? "bg-accent ring-2 ring-inset ring-primary" : off ? "bg-red-50 dark:bg-red-950/30" : "bg-card"}`}
+                  >
+                    <span className="min-h-0 flex-1 overflow-hidden">
+                      <span className={`mb-0.5 block text-xl font-bold leading-tight sm:text-2xl ${off || holiday ? "text-destructive" : "text-foreground"}`}>{npDigits(day.day)}</span>
+                      <span className="block truncate text-[11px] leading-4 text-muted-foreground" title={day.tithi.label}>{day.tithi.name}</span>
+                      {dayEvents.slice(0, 2).map((event) => <span key={`${event.isCloud}-${event.id}`} className="mt-0.5 block truncate border-l-2 border-primary pl-1 text-[11px] leading-4 text-primary" title={event.title}>{event.title}</span>)}
+                      {dayEvents.length > 2 && <span className="text-[11px] leading-4 text-muted-foreground">+{dayEvents.length - 2}</span>}
+                    </span>
+                    <span className="shrink-0 pt-0.5 text-right text-[11px] font-medium leading-4 text-muted-foreground sm:text-xs" aria-hidden>{adDayLabel(day.key, day.day === 1)}</span>
+                  </button>
+                </td>;
+              })}
+            </tr>)}
+          </tbody>
+        </table>
       </div> : <div className="max-h-[36rem] overflow-y-auto divide-y divide-border">
         {[...visible].sort((a, b) => normBs(a.from).localeCompare(normBs(b.from))).map((event) => <Button
           key={`${event.isCloud}-${event.id}`} variant="ghost" onClick={() => setSelected(normBs(event.from))}

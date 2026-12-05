@@ -11,6 +11,17 @@ export const BS_MONTHS = [
 ];
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** Nepali labels used by the Home calendar. Index 0 = Sunday / Baishakh, same order as WEEKDAYS / BS_MONTHS. */
+export const BS_MONTHS_NE = [
+  "बैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज",
+  "कार्तिक", "मंसिर", "पुष", "माघ", "फागुन", "चैत",
+];
+export const WEEKDAYS_NE = ["आइतबार", "सोमबार", "मंगलबार", "बुधबार", "बिहीबार", "शुक्रबार", "शनिबार"];
+export const WEEKDAYS_NE_SHORT = ["आइत", "सोम", "मंगल", "बुध", "बिही", "शुक्र", "शनि"];
+
+/** 2083 → "२०८३" */
+export const npDigits = (v: number | string) => String(v).replace(/\d/g, (d) => "०१२३४५६७८९"[Number(d)] ?? d);
+
 const p = (n: number) => String(n).padStart(2, "0");
 
 /** BS date key "YYYY-MM-DD" (month 1-12), sortable as a string. */

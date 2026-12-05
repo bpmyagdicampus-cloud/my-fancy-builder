@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bsMonthDays, eventsOnBsDay, nepalTodayBs, shiftBsMonth, tithiFromAngle, tithiOnBsDay } from "@/lib/month-calendar";
+import { npDigits } from "@/lib/bs";
+import { adDayLabel, adMonthRange, bsMonthDays, eventsOnBsDay, nepalTodayBs, shiftBsMonth, tithiFromAngle, tithiOnBsDay } from "@/lib/month-calendar";
 
 describe("Home BS calendar rules", () => {
   it("opens Nepal's current BS month even before UTC midnight", () => {
@@ -32,5 +33,18 @@ describe("Home BS calendar rules", () => {
     expect(tithiFromAngle(360).index).toBe(1);
     // The 2026 April 17 new moon occurs after Kathmandu sunrise.
     expect(tithiOnBsDay("2083-01-04").index).toBe(30);
+  });
+  it("writes BS numbers in Nepali digits", () => {
+    expect(npDigits(2083)).toBe("२०८३");
+    expect(npDigits(19)).toBe("१९");
+  });
+  it("shows the AD months covered by a BS month", () => {
+    expect(adMonthRange(2083, 7)).toBe("Nov/Dec 2026"); // Mangsir 2083
+    expect(adMonthRange(2082, 8)).toBe("Dec 2025/Jan 2026"); // Poush 2082 crosses the year
+  });
+  it("labels AD days, adding the month name on the 1st", () => {
+    expect(adDayLabel("2083-08-19")).toBe("5"); // 5 Dec 2026
+    expect(adDayLabel("2083-08-15")).toBe("Dec 1");
+    expect(adDayLabel("2083-08-01", true)).toBe("Nov 17");
   });
 });

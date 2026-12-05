@@ -8,6 +8,7 @@ import { ACT_CATS } from "@/lib/constants";
 import { Dt } from "@/components/app/ui";
 import { LeaveNotices } from "@/components/app/LeaveNotices";
 import { useCloud, isStaff } from "@/lib/cloud";
+import { weeklyOffOf } from "@/lib/migrate";
 import { RepHome } from "@/components/home/RepHome";
 import { BsMonthCalendar } from "@/components/home/BsMonthCalendar";
 import { Button } from "@/components/ui/button";
@@ -418,6 +419,7 @@ function HomeStaff() {
       <BsMonthCalendar
         events={mergedAnnualEvents}
         loading={calendarLoading}
+        weeklyOff={weeklyOffOf(data)}
         management={admin ? <Button asChild variant="outline" size="sm"><Link to="/setup">Manage in Setup</Link></Button> : undefined}
       />
 

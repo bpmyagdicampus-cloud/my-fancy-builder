@@ -60,3 +60,21 @@ export const currentBsMonth = (today: string) => {
   const { y, m0 } = parseBs(today);
   return { y, m0 };
 };
+
+const AD_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** AD span of a BS month for the calendar title: "Nov/Dec 2026", "Nov 2026" or "Dec 2026/Jan 2027". */
+export function adMonthRange(y: number, m0: number) {
+  const first = bsToAd(bsKey(y, m0, 1));
+  const last = bsToAd(bsKey(y, m0, daysInBsMonth(y, m0)));
+  const [fy, fm, ly, lm] = [first.getFullYear(), first.getMonth(), last.getFullYear(), last.getMonth()];
+  if (fy === ly && fm === lm) return `${AD_MONTHS[fm]} ${fy}`;
+  if (fy === ly) return `${AD_MONTHS[fm]}/${AD_MONTHS[lm]} ${fy}`;
+  return `${AD_MONTHS[fm]} ${fy}/${AD_MONTHS[lm]} ${ly}`;
+}
+
+/** Small AD label for a calendar cell: "17", and "Dec 1" on the 1st of an AD month or the first cell of the BS month. */
+export function adDayLabel(bsDay: string, firstOfBsMonth = false) {
+  const ad = bsToAd(bsDay);
+  return ad.getDate() === 1 || firstOfBsMonth ? `${AD_MONTHS[ad.getMonth()]} ${ad.getDate()}` : String(ad.getDate());
+}
