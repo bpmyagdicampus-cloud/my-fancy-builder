@@ -61,7 +61,7 @@ export function BsMonthCalendar({ events, loading = false, management, weeklyOff
           </div>
         </div>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">क्याम्पस प्रशासनद्वारा निर्धारित वार्षिक शैक्षिक कार्यक्रम, परीक्षा र बिदाहरू</p>
+      <p className="mb-3 text-xs text-foreground/70">क्याम्पस प्रशासनद्वारा निर्धारित वार्षिक शैक्षिक कार्यक्रम, परीक्षा र बिदाहरू</p>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" title="Previous month" aria-label="Previous month" disabled={month.y === 2000 && month.m0 === 0} onClick={() => move(-1)}><ChevronLeft /></Button>
@@ -77,7 +77,7 @@ export function BsMonthCalendar({ events, loading = false, management, weeklyOff
           {types.map((type) => <option key={type}>{type}</option>)}
         </select>}
       </div>
-      {loading && <p className="mb-2 text-xs text-muted-foreground" role="status">कार्यक्रम लोड हुँदैछन्…</p>}
+      {loading && <p className="mb-2 text-xs text-foreground/70" role="status">कार्यक्रम लोड हुँदैछन्…</p>}
       {mode === "grid" ? <div
         className="touch-pan-y select-none"
         data-calendar-grid
@@ -112,7 +112,7 @@ export function BsMonthCalendar({ events, loading = false, management, weeklyOff
             <tr>
               {WEEKDAYS.map((key, i) => <th
                 key={key} scope="col" title={WEEKDAYS_NE[i]}
-                className={`border border-white/30 px-0.5 py-2.5 text-center text-sm font-bold text-white sm:text-base ${weeklyOff.includes(key) ? "bg-destructive" : "bg-blue-700"}`}
+                className={`border border-border px-0.5 py-2.5 text-center text-sm font-bold sm:text-base ${weeklyOff.includes(key) ? "bg-cal-off text-cal-off-foreground" : "bg-cal-head text-cal-head-foreground"}`}
               >
                 <span className="sm:hidden">{WEEKDAYS_NE_SHORT[i]}</span>
                 <span className="hidden sm:inline">{WEEKDAYS_NE[i]}</span>
@@ -134,15 +134,15 @@ export function BsMonthCalendar({ events, loading = false, management, weeklyOff
                     aria-label={`${fmtBs(day.key)}, ${WEEKDAYS[day.weekday]}, ${day.tithi.label}, ${dayEvents.length} events`}
                     aria-current={isToday ? "date" : undefined}
                     onClick={() => openDay(day.key)}
-                    className={`absolute inset-0 flex min-w-0 flex-col items-stretch overflow-hidden px-1 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2 ${isToday ? "bg-accent ring-2 ring-inset ring-primary" : off ? "bg-red-50 dark:bg-red-950/30" : "bg-card"}`}
+                    className={`absolute inset-0 flex min-w-0 flex-col items-stretch overflow-hidden px-1 py-1.5 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-2 ${isToday ? "bg-accent ring-2 ring-inset ring-primary" : off ? "bg-cal-off-cell" : "bg-card"}`}
                   >
                     <span className="min-h-0 flex-1 overflow-hidden">
-                      <span className={`mb-0.5 block text-xl font-bold leading-tight sm:text-2xl ${off || holiday ? "text-destructive" : "text-foreground"}`}>{npDigits(day.day)}</span>
-                      <span className="block truncate text-[11px] leading-4 text-muted-foreground" title={day.tithi.label}>{day.tithi.name}</span>
+                      <span className={`mb-0.5 block text-xl font-bold leading-tight sm:text-2xl ${off || holiday ? "text-cal-holiday" : "text-foreground"}`}>{npDigits(day.day)}</span>
+                      <span className="block truncate text-[11px] leading-4 text-foreground/75" title={day.tithi.label}>{day.tithi.name}</span>
                       {dayEvents.slice(0, 2).map((event) => <span key={`${event.isCloud}-${event.id}`} className="mt-0.5 block truncate border-l-2 border-primary pl-1 text-[11px] leading-4 text-primary" title={event.title}>{event.title}</span>)}
-                      {dayEvents.length > 2 && <span className="text-[11px] leading-4 text-muted-foreground">+{dayEvents.length - 2}</span>}
+                      {dayEvents.length > 2 && <span className="text-[11px] leading-4 text-foreground/75">+{dayEvents.length - 2}</span>}
                     </span>
-                    <span className="shrink-0 pt-0.5 text-right text-[11px] font-medium leading-4 text-muted-foreground sm:text-xs" aria-hidden>{adDayLabel(day.key, day.day === 1)}</span>
+                    <span className="shrink-0 pt-0.5 text-right text-[11px] font-medium leading-4 text-foreground/70 sm:text-xs" aria-hidden>{adDayLabel(day.key, day.day === 1)}</span>
                   </button>
                 </td>;
               })}
@@ -153,10 +153,10 @@ export function BsMonthCalendar({ events, loading = false, management, weeklyOff
         {[...visible].sort((a, b) => normBs(a.from).localeCompare(normBs(b.from))).map((event) => <Button
           key={`${event.isCloud}-${event.id}`} variant="ghost" onClick={() => setSelected(normBs(event.from))}
           className="!h-auto !w-full !justify-start !whitespace-normal !rounded-none !py-3 text-left"
-        ><span className="flex min-w-0 flex-col gap-1"><span className="break-words font-semibold">{event.title}</span><span className="text-xs text-muted-foreground">{fmtBs(event.from)}{event.to && normBs(event.to) !== normBs(event.from) ? ` → ${fmtBs(event.to)}` : ""} · {event.type}</span></span></Button>)}
+        ><span className="flex min-w-0 flex-col gap-1"><span className="break-words font-semibold">{event.title}</span><span className="text-xs text-foreground/70">{fmtBs(event.from)}{event.to && normBs(event.to) !== normBs(event.from) ? ` → ${fmtBs(event.to)}` : ""} · {event.type}</span></span></Button>)}
         {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">कुनै कार्यक्रम तोकिएको छैन।</p>}
       </div>}
-      <p className="mt-2 text-[11px] text-muted-foreground">तिथी काठमाडौंको सूर्योदयमा आधारित खगोलीय गणना हो; आधिकारिक पञ्चाङ्ग वा स्थानीय तिथीमा फरक पर्न सक्छ।</p>
+      <p className="mt-2 text-[11px] text-foreground/70">तिथी काठमाडौंको सूर्योदयमा आधारित खगोलीय गणना हो; आधिकारिक पञ्चाङ्ग वा स्थानीय तिथीमा फरक पर्न सक्छ।</p>
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
           <DialogHeader>

@@ -258,35 +258,35 @@ function HomeStaff() {
   return (
     <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
       {/* Hero Banner: Large Campus Name + Campus Address underneath */}
-      <section className="relative mb-5 overflow-hidden rounded-2xl border border-blue-300/30 bg-gradient-to-br from-blue-950 via-blue-800 to-cyan-600 p-4 text-white shadow-lg shadow-blue-900/20 sm:p-6">
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-hero-border bg-gradient-to-br from-hero-1 via-hero-2 to-hero-3 p-4 text-foreground shadow-lg shadow-primary/10 sm:p-6">
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-cyan-300/20 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-card/60 blur-3xl"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-blue-400/20 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-card/45 blur-3xl"
         />
         <div className="relative flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-white drop-shadow sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-primary sm:text-3xl">
               {profile.campus || "MYAGDI MULTIPLE CAMPUS"}
             </h1>
             {profile.address && (
-              <div className="text-xs font-medium text-cyan-100 sm:text-sm">
+              <div className="text-xs font-medium text-primary/90 sm:text-sm">
                 📍 {profile.address}
               </div>
             )}
 
-            <div className="mt-2 border-t border-white/25 pt-2">
-              <div className="text-lg font-bold text-white sm:text-xl">{profile.name}</div>
-              <div className="text-xs text-blue-100 sm:text-sm">
+            <div className="mt-2 border-t border-primary/15 pt-2">
+              <div className="text-lg font-bold text-foreground sm:text-xl">{profile.name}</div>
+              <div className="text-xs text-foreground/80 sm:text-sm">
                 {profile.designation}
                 {profile.dept && ` · ${profile.dept}`}
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-blue-50 sm:text-sm">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/80 sm:text-sm">
               <span>
                 Today: <b>{fmtBs(today)}</b>
               </span>
@@ -295,8 +295,8 @@ function HomeStaff() {
                 return (
                   <span
                     key={e.id}
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold text-white shadow-sm ${
-                      isHol ? "bg-red-600" : "bg-blue-600"
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-bold shadow-sm ${
+                      isHol ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-primary/25 bg-primary/10 text-primary"
                     }`}
                   >
                     {isHol ? `${e.title} (${e.type})` : `आजको विशेष कार्यक्रम: ${e.title}`}
@@ -307,7 +307,7 @@ function HomeStaff() {
                 <button
                   type="button"
                   title="आजको विशेष कार्यक्रम थप्न थिच्नुहोस्"
-                  className="rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm hover:bg-white/25"
+                  className="rounded-full border border-primary/25 bg-card/70 px-2.5 py-0.5 text-xs font-bold text-primary shadow-sm hover:bg-card"
                   onClick={() => setSpOpen(true)}
                 >
                   आजको विशेष कार्यक्रम: छैन
@@ -349,31 +349,31 @@ function HomeStaff() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Link to="/diary" className="btn !bg-white !text-blue-900 shadow-md hover:!bg-blue-50">
+            <Link to="/diary" className="btn shadow-md">
               + Today's diary
             </Link>
             <Link
               to="/records"
               search={{ tab: "notes", add: "1" }}
-              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+              className="btn-soft !bg-card/80 !text-primary hover:!bg-card"
             >
               + Today's note
             </Link>
             <Link
               to="/reports"
-              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+              className="btn-soft !bg-card/80 !text-primary hover:!bg-card"
             >
               Monthly report
             </Link>
             <Link
               to="/department"
-              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+              className="btn-soft !bg-card/80 !text-primary hover:!bg-card"
             >
               Department
             </Link>
             <Link
               to="/sqc"
-              className="btn-soft !border !border-white/25 !bg-white/15 !text-white hover:!bg-white/25"
+              className="btn-soft !bg-card/80 !text-primary hover:!bg-card"
             >
               SQC
             </Link>

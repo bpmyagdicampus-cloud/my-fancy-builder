@@ -59,6 +59,16 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-hero-1: var(--hero-1);
+  --color-hero-2: var(--hero-2);
+  --color-hero-3: var(--hero-3);
+  --color-hero-border: var(--hero-border);
+  --color-cal-head: var(--cal-head);
+  --color-cal-head-foreground: var(--cal-head-foreground);
+  --color-cal-off: var(--cal-off);
+  --color-cal-off-foreground: var(--cal-off-foreground);
+  --color-cal-off-cell: var(--cal-off-cell);
+  --color-cal-holiday: var(--cal-holiday);
   --font-sans: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-display: "Yatra One", "Mukta", serif;
 }
@@ -98,6 +108,20 @@
   --sidebar-accent-foreground: oklch(0.99 0.003 240);
   --sidebar-border: oklch(0.36 0.06 255);
   --sidebar-ring: oklch(0.7 0.11 190);
+
+  /* Home banner: soft blue -> teal, read with dark navy text */
+  --hero-1: oklch(0.93 0.032 245);
+  --hero-2: oklch(0.90 0.045 218);
+  --hero-3: oklch(0.87 0.055 192);
+  --hero-border: oklch(0.78 0.05 215);
+
+  /* Campus calendar: pale blue heading row, pale red weekly-holiday row */
+  --cal-head: oklch(0.90 0.045 235);
+  --cal-head-foreground: oklch(0.32 0.09 255);
+  --cal-off: oklch(0.92 0.035 22);
+  --cal-off-foreground: oklch(0.45 0.15 25);
+  --cal-off-cell: oklch(0.975 0.012 22);
+  --cal-holiday: oklch(0.50 0.14 25);
 }
 
 @layer base {
