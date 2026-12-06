@@ -2,7 +2,7 @@ import { DeviceBackup } from "@/components/app/DeviceBackup";
 import { ExistingActionsMenu } from "@/components/app/RowActions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Page } from "@/components/app/ui";
+import { Page, Tabs } from "@/components/app/ui";
 import { Avatar, BG_PRESETS } from "@/components/app/auth";
 import {
   changePassword,
@@ -25,7 +25,10 @@ export const Route = createFileRoute("/account")({
       { title: "My account — Shikshak Diary" },
       { name: "description", content: "Change your photo, password, background or sign out." },
       { property: "og:title", content: "My account — Shikshak Diary" },
-      { property: "og:description", content: "Change your photo, password, background or sign out." },
+      {
+        property: "og:description",
+        content: "Change your photo, password, background or sign out.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -66,8 +69,15 @@ function Account() {
     setBusy(true);
     setNote("");
     try {
-      const blob = await resizeImage(file, kind === "avatar" ? 320 : 1600, kind === "avatar" ? 0.85 : 0.75);
-      setNote((await uploadImage(kind, blob)) ?? (kind === "avatar" ? "Photo updated." : "Background updated."));
+      const blob = await resizeImage(
+        file,
+        kind === "avatar" ? 320 : 1600,
+        kind === "avatar" ? 0.85 : 0.75,
+      );
+      setNote(
+        (await uploadImage(kind, blob)) ??
+          (kind === "avatar" ? "Photo updated." : "Background updated."),
+      );
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     }
@@ -75,7 +85,8 @@ function Account() {
   };
 
   const savePw = async () => {
-    if (pw.a.length < MIN_PASSWORD) return setNote(`Password must be at least ${MIN_PASSWORD} characters.`);
+    if (pw.a.length < MIN_PASSWORD)
+      return setNote(`Password must be at least ${MIN_PASSWORD} characters.`);
     if (pw.a !== pw.b) return setNote("The two passwords do not match.");
     setNote((await changePassword(pw.a)) ?? "Password changed.");
     setPw({ a: "", b: "" });
@@ -88,19 +99,6 @@ function Account() {
       <div className="min-w-0 flex-1 break-words font-medium">{v || "—"}</div>
     </div>
   );
-  const tab = (k: "profile" | "password" | "theme", ne: string, en: string) => (
-    <button
-      key={k}
-      className={view === k ? "btn" : "btn-soft"}
-      onClick={() => {
-        setView(k);
-        setNote("");
-      }}
-    >
-      {en}
-    </button>
-  );
-
   return (
     <Page
       title="My account"
@@ -112,11 +110,18 @@ function Account() {
       }
     >
       {note && <p className="mb-3 rounded-md border border-primary p-2 text-sm">{note}</p>}
-      <div className="no-print mb-4 flex flex-wrap gap-2">
-        {tab("profile", "प्रोफाइल हेर्नुहोस्", "View profile")}
-        {tab("password", "पासवर्ड परिवर्तन", "Change password")}
-        {tab("theme", "थिम परिवर्तन", "Change theme")}
-      </div>
+      <Tabs
+        value={view}
+        onChange={(v) => {
+          setView(v);
+          setNote("");
+        }}
+        items={[
+          ["profile", "View profile · प्रोफाइल"],
+          ["password", "Change password · पासवर्ड"],
+          ["theme", "Change theme · थिम"],
+        ]}
+      />
       <div className="grid gap-4 md:grid-cols-2">
         {view === "profile" && (
           <>
@@ -145,7 +150,8 @@ function Account() {
               {row("Head of department", me.hod)}
               {row("Campus chief", me.chief)}
               <p className="mt-3 text-xs text-muted-foreground">
-                These details are set by the administrator. Please ask the administrator if something needs to be corrected.
+                These details are set by the administrator. Please ask the administrator if
+                something needs to be corrected.
               </p>
             </section>
 
@@ -161,18 +167,18 @@ function Account() {
                     <li key={u.key} className="flex items-center gap-2">
                       <span className="flex-1">{new Date(u.at).toLocaleString()}</span>
                       <ExistingActionsMenu>
-                      <button className="btn-soft" onClick={() => downloadUnsaved(u.key)}>
-                        Download
-                      </button>
-                      <button
-                        className="btn-danger"
-                        onClick={() =>
-                          confirm("Do you want to permanently delete this backup copy?") &&
-                          (deleteUnsaved(u.key), setNote("Deleted."))
-                        }
-                      >
-                        Delete
-                      </button>
+                        <button className="btn-soft" onClick={() => downloadUnsaved(u.key)}>
+                          Download
+                        </button>
+                        <button
+                          className="btn-danger"
+                          onClick={() =>
+                            confirm("Do you want to permanently delete this backup copy?") &&
+                            (deleteUnsaved(u.key), setNote("Deleted."))
+                          }
+                        >
+                          Delete
+                        </button>
                       </ExistingActionsMenu>
                     </li>
                   ))}
@@ -210,17 +216,24 @@ function Account() {
         {view === "theme" && (
           <section className="panel md:col-span-2">
             <h2 className="mb-3 text-lg font-bold">Change theme</h2>
-            <p className="mb-2 text-xs text-muted-foreground">Choose a background colour, or use your own photo.</p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Choose a background colour, or use your own photo.
+            </p>
             <div className="flex flex-wrap gap-2">
               {BG_PRESETS.map((p) => (
                 <button
                   key={p.id}
                   title={p.label}
                   onClick={async () =>
-                    setNote((await updateMine({ bg: p.id === "none" ? null : `preset:${p.id}` })) ?? "Theme updated.")
+                    setNote(
+                      (await updateMine({ bg: p.id === "none" ? null : `preset:${p.id}` })) ??
+                        "Theme updated.",
+                    )
                   }
                   className={`h-14 w-24 rounded-md border text-xs font-medium ${
-                    me.bg === `preset:${p.id}` || (p.id === "none" && !me.bg) ? "ring-2 ring-primary" : ""
+                    me.bg === `preset:${p.id}` || (p.id === "none" && !me.bg)
+                      ? "ring-2 ring-primary"
+                      : ""
                   }`}
                   style={{ background: p.css || undefined }}
                 >

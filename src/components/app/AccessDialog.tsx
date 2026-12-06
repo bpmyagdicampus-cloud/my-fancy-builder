@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { MENU_ITEMS } from "@/components/app/Shell";
-import { clearAccessCache, isRestrictedKey, menuKey } from "@/lib/access";
+import { clearAccessCache, isRestrictedKey, legacyParentOf, menuKey } from "@/lib/access";
 
 type Target = { id: string; name?: string; login?: string };
 
@@ -36,7 +36,11 @@ export function AccessDialog({ user, onClose }: { user: Target; onClose: () => v
         if (!live) return;
         const defaults = allKeys.filter((k) => !isRestrictedKey(k));
         setHasRow(!!data);
-        setAllowed(new Set<string>(data && Array.isArray(data.allowed) ? data.allowed : defaults));
+        const saved: string[] = data && Array.isArray(data.allowed) ? data.allowed : defaults;
+        // An older saved list holds only the page key (e.g. "/students"): tick that page's new sub-menus too.
+        const set = new Set<string>(saved);
+        for (const k of allKeys) if (legacyParentOf(k) && set.has(legacyParentOf(k))) set.add(k);
+        setAllowed(set);
         setCanEdit(data ? data.can_edit !== false : true);
       });
     return () => {
@@ -83,25 +87,34 @@ export function AccessDialog({ user, onClose }: { user: Target; onClose: () => v
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" role="dialog" aria-modal="true">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+    >
       <div className="panel w-full max-w-2xl space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="font-display text-lg font-bold text-primary">Menu access · मेनु अनुमति</div>
+            <div className="font-display text-lg font-bold text-primary">
+              Menu access · मेनु अनुमति
+            </div>
             <div className="text-sm text-muted-foreground">{user.name || user.login}</div>
           </div>
-          <button type="button" className="btn-soft" onClick={onClose}>Close</button>
+          <button type="button" className="btn-soft" onClick={onClose}>
+            Close
+          </button>
         </div>
 
         <p className="text-xs text-muted-foreground">
-          By default a teacher sees every menu except <b>Department</b> and <b>SQC</b>. Tick the Department and SQC views
-          this user may open.{hasRow ? "" : " (Default — not saved yet.)"}
+          By default a teacher sees every menu except <b>Department</b> and <b>SQC</b>. Tick the
+          Department and SQC views this user may open.{hasRow ? "" : " (Default — not saved yet.)"}
         </p>
 
         <label className="flex items-center gap-2 rounded-lg border p-3 text-sm">
           <input type="checkbox" checked={canEdit} onChange={(e) => setCanEdit(e.target.checked)} />
           <span>
-            Can edit and delete saved entries (SQC reports and Department records) · एकपटक सेभ गरेको डाटा सम्पादन र मेटाउन दिने
+            Can edit and delete saved entries (SQC reports and Department records) · एकपटक सेभ गरेको
+            डाटा सम्पादन र मेटाउन दिने
           </span>
         </label>
 
@@ -112,7 +125,11 @@ export function AccessDialog({ user, onClose }: { user: Target; onClose: () => v
               <div className="space-y-1">
                 {g.items.map((x) => (
                   <label key={x.key} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={allowed.has(x.key)} onChange={() => toggle(x.key)} />
+                    <input
+                      type="checkbox"
+                      checked={allowed.has(x.key)}
+                      onChange={() => toggle(x.key)}
+                    />
                     <span>{x.label}</span>
                   </label>
                 ))}
@@ -122,8 +139,17 @@ export function AccessDialog({ user, onClose }: { user: Target; onClose: () => v
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn" disabled={busy} onClick={() => void save()}>Save</button>
-          <button type="button" className="btn-soft" disabled={busy} onClick={() => void resetDefault()}>Reset to default</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => void save()}>
+            Save
+          </button>
+          <button
+            type="button"
+            className="btn-soft"
+            disabled={busy}
+            onClick={() => void resetDefault()}
+          >
+            Reset to default
+          </button>
           {msg && <span className="text-sm text-muted-foreground">{msg}</span>}
         </div>
       </div>

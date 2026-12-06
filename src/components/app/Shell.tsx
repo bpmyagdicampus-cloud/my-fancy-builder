@@ -8,7 +8,8 @@ const P: Record<string, string> = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM8 7h7",
   plan: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6",
-  users: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8a3 3 0 0 1 0 6M21 20v-1a4 4 0 0 0-3-3.8",
+  users:
+    "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8a3 3 0 0 1 0 6M21 20v-1a4 4 0 0 0-3-3.8",
   folder: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4",
@@ -45,7 +46,14 @@ export const Icon = ({ n, size = 20 }: { n: keyof typeof P; size?: number }) => 
   </svg>
 );
 
-export type SubMenuItem = { labelNe: string; labelEn: string; to: string; tab?: string };
+/** `group` puts a small heading above this item (and the items after it) in the hanging menu. */
+export type SubMenuItem = {
+  labelNe: string;
+  labelEn: string;
+  to: string;
+  tab?: string;
+  group?: string;
+};
 export type MenuItem = {
   to: string;
   ne: string;
@@ -53,6 +61,50 @@ export type MenuItem = {
   icon: keyof typeof P;
   who: "staff" | "all" | "admin" | "rep";
   subs?: SubMenuItem[];
+};
+
+// Pages that appear under more than one menu use one shared definition, so the label and the open-page tab stay the same.
+const STUDENT_ADD: SubMenuItem = {
+  labelNe: "विद्यार्थी थप्ने / तान्ने",
+  labelEn: "Add / Pull Students",
+  to: "/students",
+  tab: "add",
+};
+const STUDENT_LIST: SubMenuItem = {
+  labelNe: "विद्यार्थी सूची",
+  labelEn: "Student List",
+  to: "/students",
+  tab: "list",
+};
+const STUDENT_REMOVE: SubMenuItem = {
+  labelNe: "गल्ती थपिएका विद्यार्थी हटाउने",
+  labelEn: "Remove Wrong Students",
+  to: "/students",
+  tab: "remove",
+};
+const STUDENT_UPGRADE: SubMenuItem = {
+  labelNe: "पूरै कक्षा अपग्रेड",
+  labelEn: "Upgrade a Whole Class",
+  to: "/students",
+  tab: "upgrade",
+};
+const YEAR_LIST: SubMenuItem = {
+  labelNe: "शैक्षिक वर्षहरू",
+  labelEn: "Academic Years",
+  to: "/years",
+  tab: "years",
+};
+const YEAR_NEW: SubMenuItem = {
+  labelNe: "नयाँ शैक्षिक वर्ष सुरु",
+  labelEn: "Start New Academic Year",
+  to: "/years",
+  tab: "new",
+};
+const YEAR_SUBJECTS: SubMenuItem = {
+  labelNe: "कक्षाका विषय अपग्रेड",
+  labelEn: "Class Subjects of the Year",
+  to: "/years",
+  tab: "subjects",
 };
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -66,7 +118,7 @@ export const MENU_ITEMS: MenuItem[] = [
     who: "staff",
     subs: [
       { labelNe: "दैनिक डायरी र हाजिरी", labelEn: "Daily Diary & Attendance", to: "/diary" },
-      { labelNe: "विद्यार्थी व्यवस्थापन", labelEn: "Manage Students", to: "/students" },
+      STUDENT_ADD,
     ],
   },
   {
@@ -76,10 +128,25 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "plan",
     who: "staff",
     subs: [
-      { labelNe: "वार्षिक / एकाइ योजना", labelEn: "Annual / Unit Plan", to: "/plans", tab: "annual" },
-      { labelNe: "मासिक र दैनिक योजना", labelEn: "Monthly & Daily Plans", to: "/plans", tab: "plans" },
+      {
+        labelNe: "वार्षिक / एकाइ योजना",
+        labelEn: "Annual / Unit Plan",
+        to: "/plans",
+        tab: "annual",
+      },
+      {
+        labelNe: "मासिक र दैनिक योजना",
+        labelEn: "Monthly & Daily Plans",
+        to: "/plans",
+        tab: "plans",
+      },
       { labelNe: "पाठ योजना (Lesson Plan)", labelEn: "Lesson Plans", to: "/plans", tab: "lesson" },
-      { labelNe: "मिश्रित पाठ योजना", labelEn: "Blended Lesson Plans", to: "/plans", tab: "blended" },
+      {
+        labelNe: "मिश्रित पाठ योजना",
+        labelEn: "Blended Lesson Plans",
+        to: "/plans",
+        tab: "blended",
+      },
     ],
   },
   {
@@ -89,9 +156,26 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "folder",
     who: "staff",
     subs: [
-      { labelNe: "विद्यार्थी मूल्याङ्कन र परीक्षा", labelEn: "Student Assessments & Exams", to: "/records", tab: "assess" },
-      { labelNe: "अनुसन्धान र अतिरिक्त क्रियाकलाप", labelEn: "Research & Other Activities", to: "/records", tab: "acts" },
-      { labelNe: "सहकर्मी शिक्षण अवलोकन", labelEn: "Peer Teaching Observation", to: "/records", tab: "peer" },
+      {
+        labelNe: "विद्यार्थी मूल्याङ्कन र परीक्षा",
+        labelEn: "Student Assessments & Exams",
+        to: "/records",
+        tab: "assess",
+      },
+      { labelNe: "आन्तरिक मूल्याङ्कन", labelEn: "Internal Evaluation", to: "/records", tab: "eval" },
+      {
+        labelNe: "अनुसन्धान र अतिरिक्त क्रियाकलाप",
+        labelEn: "Research & Other Activities",
+        to: "/records",
+        tab: "acts",
+      },
+      {
+        labelNe: "सहकर्मी शिक्षण अवलोकन",
+        labelEn: "Peer Teaching Observation",
+        to: "/records",
+        tab: "peer",
+      },
+      { labelNe: "आजका टिपोट", labelEn: "Today's Notes", to: "/records", tab: "notes" },
       { labelNe: "रिमाइन्डर र कार्यहरू", labelEn: "Reminders", to: "/records", tab: "rem" },
       { labelNe: "शिक्षक बिदा अभिलेख", labelEn: "Leave Record", to: "/records", tab: "leave" },
     ],
@@ -103,11 +187,43 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "chart",
     who: "staff",
     subs: [
-      { labelNe: "मासिक कार्यसम्पादन प्रतिवेदन", labelEn: "Monthly Performance Report", to: "/reports", tab: "month" },
+      {
+        labelNe: "मासिक कार्यसम्पादन प्रतिवेदन",
+        labelEn: "Monthly Performance Report",
+        to: "/reports",
+        tab: "month",
+      },
       { labelNe: "दैनिक प्रतिवेदन", labelEn: "Daily Activity Report", to: "/reports", tab: "day" },
-      { labelNe: "विद्यार्थी हाजिरी र प्रगति", labelEn: "Student Attendance & Marks Report", to: "/reports", tab: "student" },
-      { labelNe: "योजना र प्रगति तुलना", labelEn: "Plan vs Actual Progress", to: "/reports", tab: "progress" },
-      { labelNe: "सहकर्मी पृष्ठपोषण प्रतिवेदन", labelEn: "Peer Observation Feedback", to: "/reports", tab: "peer" },
+      {
+        labelNe: "विद्यार्थी हाजिरी र प्रगति",
+        labelEn: "Student Attendance & Marks Report",
+        to: "/reports",
+        tab: "student",
+      },
+      {
+        labelNe: "योजना र प्रगति तुलना",
+        labelEn: "Plan vs Actual Progress",
+        to: "/reports",
+        tab: "progress",
+      },
+      {
+        labelNe: "सहकर्मी पृष्ठपोषण प्रतिवेदन",
+        labelEn: "Peer Observation Feedback",
+        to: "/reports",
+        tab: "peer",
+      },
+      {
+        labelNe: "टिपोट र विशेष कार्यक्रम",
+        labelEn: "Notes & Special Events",
+        to: "/reports",
+        tab: "notes",
+      },
+      {
+        labelNe: "पेस गरिएका प्रतिवेदन र जवाफ",
+        labelEn: "Submitted Reports & Replies",
+        to: "/reports",
+        tab: "inbox",
+      },
     ],
   },
   {
@@ -117,12 +233,43 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "dept",
     who: "staff",
     subs: [
-      { labelNe: "विभागीय वार्षिक योजना", labelEn: "Department Plans", to: "/department", tab: "plans" },
-      { labelNe: "विभागीय गतिविधिहरू", labelEn: "Department Activities", to: "/department", tab: "activities" },
-      { labelNe: "शैक्षिक क्यालेन्डर (कक्षागत)", labelEn: "Class Academic Calendar", to: "/department", tab: "calendar" },
-      { labelNe: "कक्षा अवलोकन तथा सुपरीवेक्षण", labelEn: "Class Supervision & Observations", to: "/department", tab: "supervision" },
+      {
+        labelNe: "विभागको सारांश",
+        labelEn: "Department Overview",
+        to: "/department",
+        tab: "overview",
+      },
+      {
+        labelNe: "विभागीय वार्षिक योजना",
+        labelEn: "Department Plans",
+        to: "/department",
+        tab: "plans",
+      },
+      {
+        labelNe: "विभागीय गतिविधिहरू",
+        labelEn: "Department Activities",
+        to: "/department",
+        tab: "activities",
+      },
+      {
+        labelNe: "शैक्षिक क्यालेन्डर (कक्षागत)",
+        labelEn: "Class Academic Calendar",
+        to: "/department",
+        tab: "calendar",
+      },
+      {
+        labelNe: "कक्षा अवलोकन तथा सुपरीवेक्षण",
+        labelEn: "Class Supervision & Observations",
+        to: "/department",
+        tab: "supervision",
+      },
       { labelNe: "बजेट तथा खर्च", labelEn: "Budget & Expenses", to: "/department", tab: "budget" },
-      { labelNe: "विभागीय प्रतिवेदन", labelEn: "Department Reports", to: "/department", tab: "reports" },
+      {
+        labelNe: "विभागीय प्रतिवेदन",
+        labelEn: "Department Reports",
+        to: "/department",
+        tab: "reports",
+      },
     ],
   },
   {
@@ -145,15 +292,44 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "sliders",
     who: "staff",
     subs: [
-      { labelNe: "कक्षा र विषय व्यवस्थापन", labelEn: "Classes & Subjects", to: "/setup", tab: "classes" },
+      {
+        labelNe: "कक्षा र विषय व्यवस्थापन",
+        labelEn: "Classes & Subjects",
+        to: "/setup",
+        tab: "classes",
+      },
       { labelNe: "शिक्षक विवरण", labelEn: "Teachers Details", to: "/setup", tab: "teachers" },
-      { labelNe: "क्याम्पस वार्षिक क्यालेन्डर", labelEn: "Campus Annual Calendar", to: "/setup", tab: "calendar" },
-      { labelNe: "प्रोफाइल र क्याम्पस संरचना", labelEn: "Profile & Campus Setup", to: "/setup", tab: "campus" },
-      { labelNe: "विद्यार्थी अपग्रेड र तान्ने", labelEn: "Upgrade & Pull Students", to: "/students" },
-      { labelNe: "शैक्षिक वर्ष व्यवस्थापन", labelEn: "Academic Years", to: "/years" },
+      {
+        labelNe: "क्याम्पस वार्षिक क्यालेन्डर",
+        labelEn: "Campus Annual Calendar",
+        to: "/setup",
+        tab: "calendar",
+      },
+      {
+        labelNe: "प्रोफाइल र क्याम्पस संरचना",
+        labelEn: "Profile & Campus Setup",
+        to: "/setup",
+        tab: "campus",
+      },
+      { labelNe: "साप्ताहिक बिदा", labelEn: "Weekly Holidays", to: "/setup", tab: "weekly" },
+      { labelNe: "सबै सेटअप एकैपटक", labelEn: "All Setup Sections", to: "/setup", tab: "all" },
+      { ...STUDENT_ADD, group: "Students · विद्यार्थी" },
+      STUDENT_LIST,
+      STUDENT_REMOVE,
+      STUDENT_UPGRADE,
+      { ...YEAR_LIST, group: "Academic years · शैक्षिक वर्ष" },
+      YEAR_NEW,
+      YEAR_SUBJECTS,
     ],
   },
-  { to: "/years", ne: "शैक्षिक वर्ष", en: "Academic years", icon: "cal", who: "staff" },
+  {
+    to: "/years",
+    ne: "शैक्षिक वर्ष",
+    en: "Academic years",
+    icon: "cal",
+    who: "staff",
+    subs: [YEAR_LIST, YEAR_NEW, YEAR_SUBJECTS],
+  },
   {
     to: "/admin",
     ne: "प्रशासन",
@@ -161,11 +337,28 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: "admin",
     who: "admin",
     subs: [
-      { labelNe: "प्रयोगकर्ता र खाता व्यवस्थापन", labelEn: "User Accounts & Roles", to: "/admin" },
-      { labelNe: "शैक्षिक वर्ष नियन्त्रण", labelEn: "Academic Year Control", to: "/years" },
+      {
+        labelNe: "प्रयोगकर्ता र खाता व्यवस्थापन",
+        labelEn: "User Accounts & Roles",
+        to: "/admin",
+        tab: "accounts",
+      },
+      { labelNe: "शैक्षिक वर्ष नियन्त्रण", labelEn: "Academic Year Control", to: "/admin", tab: "year" },
+      { labelNe: "पप-अप सूचना", labelEn: "Popup Notices", to: "/admin", tab: "notice" },
     ],
   },
-  { to: "/account", ne: "मेरो खाता", en: "My account", icon: "user", who: "all" },
+  {
+    to: "/account",
+    ne: "मेरो खाता",
+    en: "My account",
+    icon: "user",
+    who: "all",
+    subs: [
+      { labelNe: "प्रोफाइल हेर्नुहोस्", labelEn: "View Profile", to: "/account", tab: "profile" },
+      { labelNe: "पासवर्ड परिवर्तन", labelEn: "Change Password", to: "/account", tab: "password" },
+      { labelNe: "थिम परिवर्तन", labelEn: "Change Theme", to: "/account", tab: "theme" },
+    ],
+  },
 ];
 
 export function useShell() {
@@ -177,13 +370,22 @@ export function useShell() {
   const admin = signed && c.roles.includes("admin");
   const visible = path === "/login" ? false : signed || local;
   const roleItems = MENU_ITEMS.filter((i) =>
-    i.who === "all" ? signed || (local && i.to !== "/account") : i.who === "rep" ? signed && !staff : i.who === "staff" ? staff : admin
+    i.who === "all"
+      ? signed || (local && i.to !== "/account")
+      : i.who === "rep"
+        ? signed && !staff
+        : i.who === "staff"
+          ? staff
+          : admin,
   );
   const access = useAccess();
   const items = roleItems
-    .map((i) => (i.subs ? { ...i, subs: i.subs.filter((s) => access.allows(menuKey(s.to, s.tab))) } : i))
+    .map((i) =>
+      i.subs ? { ...i, subs: i.subs.filter((s) => access.allows(menuKey(s.to, s.tab))) } : i,
+    )
     .filter((i) => (i.subs ? i.subs.length > 0 : access.allows(i.to)));
-  const active = (to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(to + "/"));
+  const active = (to: string) =>
+    to === "/" ? path === "/" : path === to || path.startsWith(to + "/");
   return { c, path, signed, local, staff, admin, visible, items, active };
 }
 
@@ -321,5 +523,7 @@ export function BottomNav() {
  * while only the inner content area scrolls.
  */
 export function ShellFrame({ children }: { children: ReactNode }) {
-  return <div className="print-scroll-reset min-h-screen md:h-screen md:overflow-hidden">{children}</div>;
+  return (
+    <div className="print-scroll-reset min-h-screen md:h-screen md:overflow-hidden">{children}</div>
+  );
 }

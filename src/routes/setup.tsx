@@ -3,7 +3,16 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { todayBs } from "@/lib/bs";
 import { looksLikeSameEvent } from "@/lib/events";
 import { useCallback, useEffect, useState } from "react";
-import { Page, Tabs, FormFields, Collection, Dt, NeedProfile, BsDate, type Field } from "@/components/app/ui";
+import {
+  Page,
+  Tabs,
+  FormFields,
+  Collection,
+  Dt,
+  NeedProfile,
+  BsDate,
+  type Field,
+} from "@/components/app/ui";
 import { mutate, updateData, uid, useTeacher, studentsOf, type Cls } from "@/lib/store";
 import { weeklyOffOf } from "@/lib/migrate";
 import { CAL_TYPES } from "@/lib/constants";
@@ -27,18 +36,26 @@ import {
 } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/setup")({
-  head: () => ({ meta: [
-    { title: "Setup — Shikshak Diary" },
-    { name: "description", content: "Campus, teacher, classes, students and annual academic calendar setup." },
-    { property: "og:title", content: "Setup — Shikshak Diary" },
-    { property: "og:description", content: "Campus, teacher, classes, students and annual academic calendar setup." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+  head: () => ({
+    meta: [
+      { title: "Setup — Shikshak Diary" },
+      {
+        name: "description",
+        content: "Campus, teacher, classes, students and annual academic calendar setup.",
+      },
+      { property: "og:title", content: "Setup — Shikshak Diary" },
+      {
+        property: "og:description",
+        content: "Campus, teacher, classes, students and annual academic calendar setup.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Setup,
 });
 
-type SetupTab = "classes" | "teachers" | "calendar" | "campus" | "all";
+type SetupTab = "classes" | "teachers" | "calendar" | "campus" | "weekly" | "all";
 
 function Setup() {
   const { profile } = useTeacher();
@@ -59,6 +76,7 @@ function Setup() {
           ["teachers", "Teacher details"],
           ["calendar", "Annual Calendar"],
           ["campus", "Profile & Campus"],
+          ["weekly", "Weekly holidays"],
           ["all", "All"],
         ]}
       />
@@ -69,7 +87,8 @@ function Setup() {
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-bold text-primary">🎓 Upgrade & Manage Students</h2>
               <p className="text-xs text-muted-foreground">
-                विद्यार्थी थप्ने, सोही कक्षाका अन्य शिक्षकको विषयबाट तान्ने वा कक्षा अपग्रेड गर्ने। शैक्षिक वर्ष व्यवस्थापनका लागि{" "}
+                विद्यार्थी थप्ने, सोही कक्षाका अन्य शिक्षकको विषयबाट तान्ने वा कक्षा अपग्रेड गर्ने। शैक्षिक वर्ष
+                व्यवस्थापनका लागि{" "}
                 <Link to="/years" className="font-semibold text-primary underline">
                   Academic years
                 </Link>{" "}
@@ -88,12 +107,9 @@ function Setup() {
 
       {(tab === "calendar" || tab === "all") && <CampusAnnualCalendarSection canEdit={canEdit} />}
 
-      {(tab === "campus" || tab === "all") && (
-        <>
-          <CampusSetup />
-          <WeeklyOff canEdit={canEdit} />
-        </>
-      )}
+      {(tab === "campus" || tab === "all") && <CampusSetup />}
+
+      {(tab === "weekly" || tab === "all") && <WeeklyOff canEdit={canEdit} />}
     </Page>
   );
 }
@@ -109,16 +125,29 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
   const [showTypeEditor, setShowTypeEditor] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeHoliday, setNewTypeHoliday] = useState(false);
-  const [edEvent, setEdEvent] = useState<{ id?: string; cloudId?: string; orig?: { title: string; from: string; to: string }; title: string; type: string; from: string; to: string; desc: string } | null>(null);
+  const [edEvent, setEdEvent] = useState<{
+    id?: string;
+    cloudId?: string;
+    orig?: { title: string; from: string; to: string };
+    title: string;
+    type: string;
+    from: string;
+    to: string;
+    desc: string;
+  } | null>(null);
   const [note, setNote] = useState("");
   const [syncing, setSyncing] = useState(false);
-  const [viewedEvent, setViewedEvent] = useState<{ id: string; title: string; type: string; from: string; to: string; desc: string } | null>(null);
+  const [viewedEvent, setViewedEvent] = useState<{
+    id: string;
+    title: string;
+    type: string;
+    from: string;
+    to: string;
+    desc: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
-    const [tList, evList] = await Promise.all([
-      D.loadCalTypes(),
-      D.loadCampusAnnualEvents(),
-    ]);
+    const [tList, evList] = await Promise.all([D.loadCalTypes(), D.loadCampusAnnualEvents()]);
     setTypes(tList);
     setCloudEvents(evList);
   }, []);
@@ -128,7 +157,7 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
   }, [loadData]);
 
   const missingFromCloud = (data?.cal || []).filter(
-    (c) => !cloudEvents.some((ce) => ce.title === c.title && ce.from_date === c.from)
+    (c) => !cloudEvents.some((ce) => ce.title === c.title && ce.from_date === c.from),
   );
 
   const syncAllToCloud = async () => {
@@ -141,7 +170,9 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
       setNote(`${synced.length} वटा कार्यक्रम क्लाउडमा सुरक्षित भयो। अब सबै प्रयोगकर्ताको Home मा देखिन्छ।`);
       await loadData();
     } else {
-      setNote("क्लाउडमा सिंक गर्न सकिएन। कृपया Lovable SQL Editor मा docs/phase6/45_fix_campus_calendar_rls.sql चलाउनुहोस्।");
+      setNote(
+        "क्लाउडमा सिंक गर्न सकिएन। कृपया Lovable SQL Editor मा docs/phase6/45_fix_campus_calendar_rls.sql चलाउनुहोस्।",
+      );
     }
   };
 
@@ -205,9 +236,12 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
 
   // Events with the same dates and almost the same title (usually a spelling slip, e.g. Christmas / Cristmas).
   const similarNotes: string[] = [];
-  allEvents.forEach((a, i) => allEvents.slice(i + 1).forEach((b) => {
-    if (a.title.trim() !== b.title.trim() && looksLikeSameEvent(a, b)) similarNotes.push(`“${a.title}” / “${b.title}”`);
-  }));
+  allEvents.forEach((a, i) =>
+    allEvents.slice(i + 1).forEach((b) => {
+      if (a.title.trim() !== b.title.trim() && looksLikeSameEvent(a, b))
+        similarNotes.push(`“${a.title}” / “${b.title}”`);
+    }),
+  );
 
   const eventRef = useEditScroll(edEvent);
   const saveEvent = async () => {
@@ -218,14 +252,22 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
     }
     const bsNow = new Date().getFullYear() + 57;
     const yearOf = (x: string) => parseInt((x || "").slice(0, 4), 10);
-    if (!yearOf(edEvent.from) || Math.abs(yearOf(edEvent.from) - bsNow) > 5 || (edEvent.to && (Math.abs(yearOf(edEvent.to) - bsNow) > 5 || edEvent.to < edEvent.from))) {
-      alert("Check the dates: use Bikram Sambat dates (for example 2083-10-18), and the end date must not be before the start date.");
+    if (
+      !yearOf(edEvent.from) ||
+      Math.abs(yearOf(edEvent.from) - bsNow) > 5 ||
+      (edEvent.to && (Math.abs(yearOf(edEvent.to) - bsNow) > 5 || edEvent.to < edEvent.from))
+    ) {
+      alert(
+        "Check the dates: use Bikram Sambat dates (for example 2083-10-18), and the end date must not be before the start date.",
+      );
       return;
     }
     // 1. Save to Supabase cloud
     // Find the original database row(s) for this event, so an edit replaces it instead of adding another.
     const orig0 = edEvent.orig;
-    const origFound = orig0 ? await D.findCampusRows({ title: orig0.title, from: orig0.from, to: orig0.to }) : null;
+    const origFound = orig0
+      ? await D.findCampusRows({ title: orig0.title, from: orig0.from, to: orig0.to })
+      : null;
     const origRows = origFound && origFound.ok ? origFound.data : [];
     const cloudId = edEvent.cloudId || origRows[0]?.id || undefined;
     const cloudRes = await D.saveCampusAnnualEvent({
@@ -254,34 +296,80 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
 
     setEdEvent(null);
     if (cloudRes.ok) {
-      setNote("Event saved to Campus Annual Calendar · क्याम्पस वार्षिक क्यालेन्डरमा सुरक्षित भयो (सबै प्रयोगकर्ताको Home मा देखिन्छ)।");
+      setNote(
+        "Event saved to Campus Annual Calendar · क्याम्पस वार्षिक क्यालेन्डरमा सुरक्षित भयो (सबै प्रयोगकर्ताको Home मा देखिन्छ)।",
+      );
     } else {
-      setNote("Event saved locally. (Note: To share it on other users' Home pages, please run docs/phase6/44_academic_calendar.sql in Lovable SQL Editor).");
+      setNote(
+        "Event saved locally. (Note: To share it on other users' Home pages, please run docs/phase6/44_academic_calendar.sql in Lovable SQL Editor).",
+      );
     }
     await loadData();
   };
 
   /** Same event on the campus calendar: same title (ignoring case) and same dates. */
-  const sameExact = (x: { title: string; from: string; to?: string }, ev: { title: string; from: string; to?: string }) =>
-    x.from === ev.from && (x.to || "") === (ev.to || "") && x.title.trim().toLowerCase() === ev.title.trim().toLowerCase();
+  const sameExact = (
+    x: { title: string; from: string; to?: string },
+    ev: { title: string; from: string; to?: string },
+  ) =>
+    x.from === ev.from &&
+    (x.to || "") === (ev.to || "") &&
+    x.title.trim().toLowerCase() === ev.title.trim().toLowerCase();
   /** The campus-calendar row id for an item (its own id if it is a campus row, else the identical campus row). */
-  const cloudIdOf = (e: { id: string; title: string; from: string; to?: string; isCloud: boolean }) =>
-    e.isCloud ? e.id : allEvents.find((x) => x.isCloud && sameExact(x, e))?.id;
+  const cloudIdOf = (e: {
+    id: string;
+    title: string;
+    from: string;
+    to?: string;
+    isCloud: boolean;
+  }) => (e.isCloud ? e.id : allEvents.find((x) => x.isCloud && sameExact(x, e))?.id);
 
-  const deleteEvent = async (ev: { id: string; title: string; from: string; to: string; isCloud: boolean }) => {
+  const deleteEvent = async (ev: {
+    id: string;
+    title: string;
+    from: string;
+    to: string;
+    isCloud: boolean;
+  }) => {
     // Every database row that is this same event (the row itself and identical copies) is removed,
     // then the table is re-read to confirm nothing is left.
-    const found = await D.findCampusRows({ id: ev.isCloud ? ev.id : undefined, title: ev.title, from: ev.from, to: ev.to });
-    if (!found.ok) { setNote(`हटाउन सकिएन · Could not read the campus calendar: ${found.error}`); return; }
+    const found = await D.findCampusRows({
+      id: ev.isCloud ? ev.id : undefined,
+      title: ev.title,
+      from: ev.from,
+      to: ev.to,
+    });
+    if (!found.ok) {
+      setNote(`हटाउन सकिएन · Could not read the campus calendar: ${found.error}`);
+      return;
+    }
     const rows = found.data;
-    if (!confirm(rows.length > 1 ? `Delete this event and ${rows.length - 1} identical copy(ies) from the campus calendar?` : "Delete this calendar event?")) return;
+    if (
+      !confirm(
+        rows.length > 1
+          ? `Delete this event and ${rows.length - 1} identical copy(ies) from the campus calendar?`
+          : "Delete this calendar event?",
+      )
+    )
+      return;
     for (const r of rows) {
       const del = await D.deleteCampusAnnualEvent(r.id);
-      if (!del.ok) { setNote(`हटाउन सकिएन · Could not delete “${r.title}”: ${del.error}`); await loadData(); return; }
+      if (!del.ok) {
+        setNote(`हटाउन सकिएन · Could not delete “${r.title}”: ${del.error}`);
+        await loadData();
+        return;
+      }
     }
-    const again = await D.findCampusRows({ id: ev.isCloud ? ev.id : undefined, title: ev.title, from: ev.from, to: ev.to });
+    const again = await D.findCampusRows({
+      id: ev.isCloud ? ev.id : undefined,
+      title: ev.title,
+      from: ev.from,
+      to: ev.to,
+    });
     if (again.ok && again.data.length > 0) {
-      setNote("हटाउन सकिएन · The event is still in the database. Check the administrator's permissions on the campus calendar.");
+      setNote(
+        "हटाउन सकिएन · The event is still in the database. Check the administrator's permissions on the campus calendar.",
+      );
       await loadData();
       return;
     }
@@ -295,24 +383,37 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
 
   return (
     <section className="panel no-print mb-4">
-      <EntryDetails title={viewedEvent?.title || "Calendar event"} open={!!viewedEvent} onClose={() => setViewedEvent(null)} onEdit={canEdit ? () => {
-        if (!viewedEvent) return;
-        setEdEvent({ ...viewedEvent });
-        setViewedEvent(null);
-      } : undefined}>
-        {viewedEvent && <DetailFields items={[
-          ["Event type · प्रकार", viewedEvent.type], ["From · सुरु", <Dt d={viewedEvent.from} />],
-          ["To · अन्त्य", viewedEvent.to ? <Dt d={viewedEvent.to} /> : "—"],
-          ["Description · विवरण", viewedEvent.desc || "—"],
-        ]} />}
+      <EntryDetails
+        title={viewedEvent?.title || "Calendar event"}
+        open={!!viewedEvent}
+        onClose={() => setViewedEvent(null)}
+        onEdit={
+          canEdit
+            ? () => {
+                if (!viewedEvent) return;
+                setEdEvent({ ...viewedEvent });
+                setViewedEvent(null);
+              }
+            : undefined
+        }
+      >
+        {viewedEvent && (
+          <DetailFields
+            items={[
+              ["Event type · प्रकार", viewedEvent.type],
+              ["From · सुरु", <Dt d={viewedEvent.from} />],
+              ["To · अन्त्य", viewedEvent.to ? <Dt d={viewedEvent.to} /> : "—"],
+              ["Description · विवरण", viewedEvent.desc || "—"],
+            ]}
+          />
+        )}
       </EntryDetails>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">
-            Campus Annual Calendar ({allEvents.length})
-          </h2>
+          <h2 className="text-lg font-bold">Campus Annual Calendar ({allEvents.length})</h2>
           <p className="text-xs text-muted-foreground">
-            यहाँ राखिएका कार्यक्रम, परीक्षा र बिदाहरू सबै शिक्षक, कर्मचारी र विद्यार्थीहरूको <b>Home पेज</b>मा देखिन्छन्।
+            यहाँ राखिएका कार्यक्रम, परीक्षा र बिदाहरू सबै शिक्षक, कर्मचारी र विद्यार्थीहरूको <b>Home पेज</b>मा
+            देखिन्छन्।
           </p>
         </div>
         {canEdit && (
@@ -398,7 +499,11 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
               />
               <span>Is holiday · बिदा हो</span>
             </label>
-            <button type="button" className="btn !py-1 text-xs" onClick={() => void handleAddType()}>
+            <button
+              type="button"
+              className="btn !py-1 text-xs"
+              onClick={() => void handleAddType()}
+            >
               + Add Type
             </button>
           </div>
@@ -407,10 +512,11 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
 
       {/* Event Add/Edit Form */}
       {edEvent && canEdit && (
-        <div ref={eventRef} className="scroll-mt-24 mb-4 rounded-lg border border-primary/40 bg-secondary/40 p-3 text-sm">
-          <h3 className="mb-3 font-bold">
-            {edEvent.id ? "Edit Event" : "New Event"}
-          </h3>
+        <div
+          ref={eventRef}
+          className="scroll-mt-24 mb-4 rounded-lg border border-primary/40 bg-secondary/40 p-3 text-sm"
+        >
+          <h3 className="mb-3 font-bold">{edEvent.id ? "Edit Event" : "New Event"}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="lbl">Event title · कार्यक्रमको नाम *</label>
@@ -466,15 +572,28 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
 
       {similarNotes.length > 0 && (
         <p className="mb-2 rounded-md border border-amber-500 p-2 text-xs">
-          मिल्दाजुल्दा नाम भएका कार्यक्रम (हिज्जे फरक हुन सक्छ): {similarNotes.join(", ")} — गलत भएको एउटा हटाउनुहोस्।
+          मिल्दाजुल्दा नाम भएका कार्यक्रम (हिज्जे फरक हुन सक्छ): {similarNotes.join(", ")} — गलत भएको एउटा
+          हटाउनुहोस्।
         </p>
       )}
       {/* Events List */}
       <ul className="divide-y divide-border text-sm">
         {allEvents.map((e) => (
-          <li key={e.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-2.5" onClick={() => setViewedEvent(e)} tabIndex={0} onKeyDown={(event) => {
-            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setViewedEvent(e); }
-          }}>
+          <li
+            key={e.id}
+            className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-2.5"
+            onClick={() => setViewedEvent(e)}
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (
+                event.target === event.currentTarget &&
+                (event.key === "Enter" || event.key === " ")
+              ) {
+                event.preventDefault();
+                setViewedEvent(e);
+              }
+            }}
+          >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <b>{e.title}</b>
@@ -491,7 +610,25 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
                 {e.desc && ` · ${e.desc}`}
               </div>
             </div>
-            <RowActions onView={() => setViewedEvent(e)} onEdit={canEdit ? () => setEdEvent({ id: e.id, cloudId: cloudIdOf(e), orig: { title: e.title, from: e.from, to: e.to || "" }, title: e.title, type: e.type, from: e.from, to: e.to, desc: e.desc }) : undefined} onDelete={canEdit ? () => void deleteEvent(e) : undefined} />
+            <RowActions
+              onView={() => setViewedEvent(e)}
+              onEdit={
+                canEdit
+                  ? () =>
+                      setEdEvent({
+                        id: e.id,
+                        cloudId: cloudIdOf(e),
+                        orig: { title: e.title, from: e.from, to: e.to || "" },
+                        title: e.title,
+                        type: e.type,
+                        from: e.from,
+                        to: e.to,
+                        desc: e.desc,
+                      })
+                  : undefined
+              }
+              onDelete={canEdit ? () => void deleteEvent(e) : undefined}
+            />
           </li>
         ))}
         {!allEvents.length && (
@@ -528,7 +665,9 @@ function TeacherDetailsSection() {
   const signedIn = cl.status === "ready" && !!cl.userId;
   const isAdmin = signedIn ? cl.roles.includes("admin") : true;
   const myHeadDeptIds = lk.heads.filter((h) => h.user_id === cl.userId).map((h) => h.department_id);
-  const myHeadDeptNames = lk.departments.filter((d) => myHeadDeptIds.includes(d.id)).map((d) => d.name);
+  const myHeadDeptNames = lk.departments
+    .filter((d) => myHeadDeptIds.includes(d.id))
+    .map((d) => d.name);
 
   const loadTeachers = useCallback(async () => {
     if (!profile) return;
@@ -558,8 +697,8 @@ function TeacherDetailsSection() {
     const fallbackScope: "admin" | "head" | "teacher" = cl.roles.includes("admin")
       ? "admin"
       : myHeadDeptIds.length > 0
-      ? "head"
-      : "teacher";
+        ? "head"
+        : "teacher";
     setScope(fallbackScope);
     setHeadDepts(myHeadDeptNames);
     setTeachers([
@@ -622,8 +761,8 @@ function TeacherDetailsSection() {
   const roleHint = isAdmin
     ? "Admin: सबै शिक्षकहरूको विवरण हेर्न र सम्पादन गर्न सकिने"
     : myHeadDeptIds.length > 0
-    ? `Department Head (${myHeadDeptNames.join(", ")}): आफ्नो विभागका शिक्षकहरूको विवरण हेर्न र सम्पादन गर्न सकिने`
-    : "Teacher: आफ्नो व्यक्तिगत विवरण हेर्न र सम्पादन गर्न सकिने";
+      ? `Department Head (${myHeadDeptNames.join(", ")}): आफ्नो विभागका शिक्षकहरूको विवरण हेर्न र सम्पादन गर्न सकिने`
+      : "Teacher: आफ्नो व्यक्तिगत विवरण हेर्न र सम्पादन गर्न सकिने";
 
   return (
     <section className="panel no-print mb-4">
@@ -649,7 +788,20 @@ function TeacherDetailsSection() {
         </button>
       </div>
 
-      <EntryDetails title="Teacher details" open={!!viewedTeacher} onClose={() => setViewedTeacher(null)}>{viewedTeacher && <DetailFields items={PROFILE_FIELDS.map((f) => [f.l, String(viewedTeacher[f.k as keyof SetupTeacher] ?? "—")])} />}</EntryDetails>
+      <EntryDetails
+        title="Teacher details"
+        open={!!viewedTeacher}
+        onClose={() => setViewedTeacher(null)}
+      >
+        {viewedTeacher && (
+          <DetailFields
+            items={PROFILE_FIELDS.map((f) => [
+              f.l,
+              String(viewedTeacher[f.k as keyof SetupTeacher] ?? "—"),
+            ])}
+          />
+        )}
+      </EntryDetails>
       {open && (
         <div className="mt-4 border-t border-border pt-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -657,8 +809,8 @@ function TeacherDetailsSection() {
               {scope === "admin"
                 ? `All teachers · सबै शिक्षकहरू (${teachers.length})`
                 : scope === "head"
-                ? `Department teachers · विभागका शिक्षकहरू (${headDepts.join(", ") || profile?.dept}) (${teachers.length})`
-                : "My details · मेरो विवरण"}
+                  ? `Department teachers · विभागका शिक्षकहरू (${headDepts.join(", ") || profile?.dept}) (${teachers.length})`
+                  : "My details · मेरो विवरण"}
             </span>
           </div>
 
@@ -666,9 +818,16 @@ function TeacherDetailsSection() {
           {loading && <p className="text-sm text-muted-foreground">Loading teacher details…</p>}
 
           {editing && (
-            <div ref={teacherRef} className="scroll-mt-24 mb-4 rounded-lg border border-primary/40 bg-secondary/40 p-3">
+            <div
+              ref={teacherRef}
+              className="scroll-mt-24 mb-4 rounded-lg border border-primary/40 bg-secondary/40 p-3"
+            >
               <h3 className="mb-2 text-base font-bold">Edit teacher details ({editing.name})</h3>
-              <FormFields fields={PROFILE_FIELDS} value={editing} onChange={(v) => setEditing({ ...editing, ...v })} />
+              <FormFields
+                fields={PROFILE_FIELDS}
+                value={editing}
+                onChange={(v) => setEditing({ ...editing, ...v })}
+              />
               <div className="mt-3 flex gap-2">
                 <button type="button" className="btn" onClick={() => void saveTeacher()}>
                   Save
@@ -682,7 +841,10 @@ function TeacherDetailsSection() {
 
           <div className="divide-y divide-border">
             {teachers.map((t) => (
-              <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
+              <div
+                key={t.id}
+                className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">
                     {t.name || "—"}
@@ -701,7 +863,17 @@ function TeacherDetailsSection() {
                       .join(" · ") || "No extra details filled yet."}
                   </div>
                 </div>
-                <RowActions onView={() => setViewedTeacher(t)} onEdit={t.canEdit ? () => { setEditing({ ...t }); setNote(""); } : undefined} />
+                <RowActions
+                  onView={() => setViewedTeacher(t)}
+                  onEdit={
+                    t.canEdit
+                      ? () => {
+                          setEditing({ ...t });
+                          setNote("");
+                        }
+                      : undefined
+                  }
+                />
               </div>
             ))}
             {!loading && !teachers.length && (
@@ -714,23 +886,49 @@ function TeacherDetailsSection() {
   );
 }
 
-const DAYS: [string, string][] = [["Sun", "Sunday · आइतबार"], ["Mon", "Monday · सोमबार"], ["Tue", "Tuesday · मंगलबार"], ["Wed", "Wednesday · बुधबार"], ["Thu", "Thursday · बिहीबार"], ["Fri", "Friday · शुक्रबार"], ["Sat", "Saturday · शनिबार"]];
+const DAYS: [string, string][] = [
+  ["Sun", "Sunday · आइतबार"],
+  ["Mon", "Monday · सोमबार"],
+  ["Tue", "Tuesday · मंगलबार"],
+  ["Wed", "Wednesday · बुधबार"],
+  ["Thu", "Thursday · बिहीबार"],
+  ["Fri", "Friday · शुक्रबार"],
+  ["Sat", "Saturday · शनिबार"],
+];
 
 function WeeklyOff({ canEdit }: { canEdit: boolean }) {
   const { data } = useTeacher();
   const off = weeklyOffOf(data);
-  const toggle = (d: string) => canEdit && updateData((x) => {
-    const cur = weeklyOffOf(x);
-    x.settings = { ...x.settings, weeklyOff: cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d] };
-  });
+  const toggle = (d: string) =>
+    canEdit &&
+    updateData((x) => {
+      const cur = weeklyOffOf(x);
+      x.settings = {
+        ...x.settings,
+        weeklyOff: cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d],
+      };
+    });
   return (
     <section className="panel no-print mb-4">
       <h2 className="mb-1 text-lg font-bold">Weekly holidays</h2>
-      <p className="mb-3 text-xs text-muted-foreground">Selected days are shaded as holidays in the monthly report and warned about when saving a diary entry. {canEdit ? "" : "Only the administrator can change these."}</p>
+      <p className="mb-3 text-xs text-muted-foreground">
+        Selected days are shaded as holidays in the monthly report and warned about when saving a
+        diary entry. {canEdit ? "" : "Only the administrator can change these."}
+      </p>
       <div className="flex flex-wrap gap-2">
         {DAYS.map(([k, l]) => (
-          <label key={k} className={off.includes(k) ? "chip-on cursor-pointer" : "chip cursor-pointer"}>
-            <input type="checkbox" className="mr-1.5" checked={off.includes(k)} disabled={!canEdit} onChange={() => toggle(k)} />{l}
+          <label
+            key={k}
+            className={off.includes(k) ? "chip-on cursor-pointer" : "chip cursor-pointer"}
+          >
+            <input
+              type="checkbox"
+              className="mr-1.5"
+              checked={off.includes(k)}
+              disabled={!canEdit}
+              onChange={() => toggle(k)}
+            />
+            {l}
           </label>
         ))}
       </div>
@@ -748,7 +946,19 @@ const CLASS_FIELDS: Field[] = [
 
 /** Three-dot menu for each class row (Edit, Disable/Enable, Delete). */
 function ClassRowDots({ items }: { items: [string, () => void, boolean?][] }) {
-  return <ActionsMenu>{items.map(([label, fn, danger]) => <DropdownMenuItem key={label} onSelect={fn} className={danger ? "text-destructive focus:text-destructive" : ""}>{label}</DropdownMenuItem>)}</ActionsMenu>;
+  return (
+    <ActionsMenu>
+      {items.map(([label, fn, danger]) => (
+        <DropdownMenuItem
+          key={label}
+          onSelect={fn}
+          className={danger ? "text-destructive focus:text-destructive" : ""}
+        >
+          {label}
+        </DropdownMenuItem>
+      ))}
+    </ActionsMenu>
+  );
 }
 
 /**
@@ -784,9 +994,16 @@ function ClassesByDept() {
   // a class renamed in the department list is renamed here too (names follow the central class)
   useEffect(() => {
     if (!lk.ready || lk.failed) return;
-    const stale = data.classes.some((c) => c.centralId && lk.classes.some((x) => x.id === c.centralId && x.name !== c.name));
+    const stale = data.classes.some(
+      (c) => c.centralId && lk.classes.some((x) => x.id === c.centralId && x.name !== c.name),
+    );
     if (!stale) return;
-    updateData((d) => { for (const c of d.classes) { const x = lk.classes.find((k) => k.id === c.centralId); if (x && x.name !== c.name) c.name = x.name; } }, true);
+    updateData((d) => {
+      for (const c of d.classes) {
+        const x = lk.classes.find((k) => k.id === c.centralId);
+        if (x && x.name !== c.name) c.name = x.name;
+      }
+    }, true);
   }, [lk.classes, lk.ready, lk.failed, data.classes]);
 
   // Load peer subjects' students from ALL teachers whenever a class is being created/edited
@@ -818,7 +1035,9 @@ function ClassesByDept() {
       const sameClassList = list.filter((x) => x.sameClass);
       const visible = sameClassList.length > 0 ? sameClassList : list;
       if (visible[0]) {
-        setSelectedSourceKey((prev) => (visible.some((x) => x.key === prev) ? prev : visible[0]!.key));
+        setSelectedSourceKey((prev) =>
+          visible.some((x) => x.key === prev) ? prev : visible[0]!.key,
+        );
       } else {
         setSelectedSourceKey("");
       }
@@ -826,32 +1045,69 @@ function ClassesByDept() {
     return () => {
       active = false;
     };
-  }, [edCentralId, edClassName, edId, Boolean(ed), data.classes, data.students, signedIn, profile?.id, cl.userId]);
+  }, [
+    edCentralId,
+    edClassName,
+    edId,
+    Boolean(ed),
+    data.classes,
+    data.students,
+    signedIn,
+    profile?.id,
+    cl.userId,
+  ]);
 
   const sameClassSources = allSources.filter((s) => s.sameClass);
-  const visibleSources = showAllClasses || sameClassSources.length === 0 ? allSources : sameClassSources;
+  const visibleSources =
+    showAllClasses || sameClassSources.length === 0 ? allSources : sameClassSources;
   const otherTeacherSources = visibleSources.filter((s) => s.isOtherTeacher);
   const myOtherSources = visibleSources.filter((s) => !s.isOtherTeacher);
-  const selectedSource = visibleSources.find((s) => s.key === selectedSourceKey) ?? visibleSources[0] ?? null;
+  const selectedSource =
+    visibleSources.find((s) => s.key === selectedSourceKey) ?? visibleSources[0] ?? null;
 
   const linkAll = async () => {
     setMsg("");
-    let made = 0, linked = 0;
+    let made = 0,
+      linked = 0;
     let classes = [...lk.classes];
     const map: Record<string, { deptId: string; centralId: string }> = {};
     for (const c of unlinked) {
       const dId = deptOf(c);
       if (!dId) continue;
-      const find = () => classes.find((x) => x.department_id === dId && x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+      const find = () =>
+        classes.find(
+          (x) =>
+            x.department_id === dId && x.name.trim().toLowerCase() === c.name.trim().toLowerCase(),
+        );
       let hit = find();
       if (!hit && canIn(dId) && c.name.trim()) {
         const r = await C.addClass(dId, c.name);
-        if (r.ok) { made++; const rr = await C.refreshLookup(); if (rr.ok) { classes = rr.data.classes; hit = find(); } } else setMsg(r.error);
+        if (r.ok) {
+          made++;
+          const rr = await C.refreshLookup();
+          if (rr.ok) {
+            classes = rr.data.classes;
+            hit = find();
+          }
+        } else setMsg(r.error);
       }
-      if (hit) { map[c.id] = { deptId: dId, centralId: hit.id }; linked++; }
+      if (hit) {
+        map[c.id] = { deptId: dId, centralId: hit.id };
+        linked++;
+      }
     }
-    updateData((d) => { for (const c of d.classes) { const m = map[c.id]; if (m) { c.deptId = m.deptId; c.centralId = m.centralId; } } });
-    setMsg(`${linked} classes linked${made ? `, ${made} new classes added to the department` : ""}.${unlinked.length - linked ? ` ${unlinked.length - linked} could not be linked (ask the administrator or department head).` : ""}`);
+    updateData((d) => {
+      for (const c of d.classes) {
+        const m = map[c.id];
+        if (m) {
+          c.deptId = m.deptId;
+          c.centralId = m.centralId;
+        }
+      }
+    });
+    setMsg(
+      `${linked} classes linked${made ? `, ${made} new classes added to the department` : ""}.${unlinked.length - linked ? ` ${unlinked.length - linked} could not be linked (ask the administrator or department head).` : ""}`,
+    );
   };
 
   const classRef = useEditScroll(ed);
@@ -886,12 +1142,14 @@ function ClassesByDept() {
         addStudents(
           d,
           targetId,
-          srcToCopy.students.map((s) => s.name)
+          srcToCopy.students.map((s) => s.name),
         );
       }
     });
     if (srcToCopy && srcToCopy.students.length > 0) {
-      setMsg(`Saved "${ed.name} · ${ed.subject}" and pulled ${srcToCopy.students.length} students from ${srcToCopy.teacherName} (${srcToCopy.subject}).`);
+      setMsg(
+        `Saved "${ed.name} · ${ed.subject}" and pulled ${srcToCopy.students.length} students from ${srcToCopy.teacherName} (${srcToCopy.subject}).`,
+      );
     }
     setEd(null);
   };
@@ -899,7 +1157,9 @@ function ClassesByDept() {
   const deleteClassRow = (c: Cls) => {
     const hits = classDataSummary(data, c.id);
     if (hits.length) {
-      alert(`“${c.name} · ${c.subject}” cannot be deleted because it already has data: ${hits.join(", ")}.\n\nA class with data is kept so nothing is lost. Use Academic years → Upgrade subject to close it instead.`);
+      alert(
+        `“${c.name} · ${c.subject}” cannot be deleted because it already has data: ${hits.join(", ")}.\n\nA class with data is kept so nothing is lost. Use Academic years → Upgrade subject to close it instead.`,
+      );
       return;
     }
     if (confirm(`Do you want to permanently delete “${c.name} · ${c.subject}”?`)) {
@@ -921,13 +1181,28 @@ function ClassesByDept() {
         <section className="panel no-print mb-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">Department · विभाग:</span>
-            <button className={dept === "all" ? "chip-on" : "chip"} onClick={() => setDept("all")}>All ({data.classes.length})</button>
-            {lk.departments.map((d) => <button key={d.id} className={dept === d.id ? "chip-on" : "chip"} onClick={() => setDept(d.id)}>{d.name} ({count(d.id)})</button>)}
+            <button className={dept === "all" ? "chip-on" : "chip"} onClick={() => setDept("all")}>
+              All ({data.classes.length})
+            </button>
+            {lk.departments.map((d) => (
+              <button
+                key={d.id}
+                className={dept === d.id ? "chip-on" : "chip"}
+                onClick={() => setDept(d.id)}
+              >
+                {d.name} ({count(d.id)})
+              </button>
+            ))}
           </div>
           {unlinked.length > 0 && (
             <div className="mt-2 text-sm">
-              <button className="btn-soft" onClick={() => void linkAll()}>Link {unlinked.length} existing classes to their department</button>
-              <span className="ml-2 text-xs text-muted-foreground">Classes without a department are treated as Management. Linking makes them available to SQC.</span>
+              <button className="btn-soft" onClick={() => void linkAll()}>
+                Link {unlinked.length} existing classes to their department
+              </button>
+              <span className="ml-2 text-xs text-muted-foreground">
+                Classes without a department are treated as Management. Linking makes them available
+                to SQC.
+              </span>
             </div>
           )}
           {msg && <p className="mt-2 rounded-md border border-primary p-2 text-sm">{msg}</p>}
@@ -936,7 +1211,9 @@ function ClassesByDept() {
 
       <section className="panel no-print mb-4">
         <div className="mb-3 flex items-center gap-2">
-          <h2 className="flex-1 text-lg font-bold">Classes<span className="text-sm font-normal text-muted-foreground">({list.length})</span>
+          <h2 className="flex-1 text-lg font-bold">
+            Classes
+            <span className="text-sm font-normal text-muted-foreground">({list.length})</span>
           </h2>
           {!ed && (
             <button
@@ -959,7 +1236,10 @@ function ClassesByDept() {
         </div>
 
         {ed && (
-          <div ref={classRef} className="scroll-mt-24 mb-4 rounded-lg border border-primary/30 bg-secondary/40 p-3">
+          <div
+            ref={classRef}
+            className="scroll-mt-24 mb-4 rounded-lg border border-primary/30 bg-secondary/40 p-3"
+          >
             <FormFields fields={CLASS_FIELDS} value={ed} onChange={setEd} />
 
             {/* Pull students from other teachers' subjects (or own subjects) of the same class right while creating/editing */}
@@ -967,7 +1247,8 @@ function ClassesByDept() {
               <div className="mt-3 rounded-md border border-primary/30 bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-primary">
-                    यही कक्षा ({edClassName}) का अन्य शिक्षक वा अर्को विषयबाट विद्यार्थी तान्ने · Pull students from another teacher's subject of {edClassName}
+                    यही कक्षा ({edClassName}) का अन्य शिक्षक वा अर्को विषयबाट विद्यार्थी तान्ने · Pull
+                    students from another teacher's subject of {edClassName}
                   </div>
                   {allSources.length > sameClassSources.length && (
                     <label className="flex cursor-pointer items-center gap-1 text-xs">
@@ -982,11 +1263,14 @@ function ClassesByDept() {
                 </div>
 
                 {loadingPeers ? (
-                  <p className="mt-1 text-xs text-muted-foreground">अन्य शिक्षकका विषयहरूमा विद्यार्थी खोज्दैछ… / Checking other teachers' classes…</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    अन्य शिक्षकका विषयहरूमा विद्यार्थी खोज्दैछ… / Checking other teachers' classes…
+                  </p>
                 ) : visibleSources.length > 0 ? (
                   <>
                     <p className="mb-2 mt-1 text-xs text-muted-foreground">
-                      अन्य शिक्षकको विषय वा आफ्नो अर्को विषय छानेर विद्यार्थी नामावली हेर्नुहोस् र सिधै यो विषयमा तान्नुहोस्:
+                      अन्य शिक्षकको विषय वा आफ्नो अर्को विषय छानेर विद्यार्थी नामावली हेर्नुहोस् र सिधै यो
+                      विषयमा तान्नुहोस्:
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
@@ -998,7 +1282,8 @@ function ClassesByDept() {
                           <optgroup label="अन्य शिक्षकका विषयहरू (Other Teachers' Subjects)">
                             {otherTeacherSources.map((s) => (
                               <option key={s.key} value={s.key}>
-                                [शिक्षक: {s.teacherName}] {s.className} · {s.subject} — {s.students.length} students
+                                [शिक्षक: {s.teacherName}] {s.className} · {s.subject} —{" "}
+                                {s.students.length} students
                               </option>
                             ))}
                           </optgroup>
@@ -1007,7 +1292,8 @@ function ClassesByDept() {
                           <optgroup label="मेरा अन्य विषयहरू (My Other Subjects)">
                             {myOtherSources.map((s) => (
                               <option key={s.key} value={s.key}>
-                                [मेरो विषय] {s.className} · {s.subject} — {s.students.length} students
+                                [मेरो विषय] {s.className} · {s.subject} — {s.students.length}{" "}
+                                students
                               </option>
                             ))}
                           </optgroup>
@@ -1018,20 +1304,20 @@ function ClassesByDept() {
                         className="btn-soft text-xs"
                         onClick={() => setPreviewOpen((v) => !v)}
                       >
-                        {previewOpen ? "Hide list · लुकाउनुहोस्" : `View students (${selectedSource?.students.length ?? 0})`}
+                        {previewOpen
+                          ? "Hide list · लुकाउनुहोस्"
+                          : `View students (${selectedSource?.students.length ?? 0})`}
                       </button>
-                      <button
-                        type="button"
-                        className="btn text-xs"
-                        onClick={() => saveClass(true)}
-                      >
-                        Save & Pull {selectedSource?.students.length ?? 0} students · सेभ र विद्यार्थी तान्नुहोस्
+                      <button type="button" className="btn text-xs" onClick={() => saveClass(true)}>
+                        Save & Pull {selectedSource?.students.length ?? 0} students · सेभ र विद्यार्थी
+                        तान्नुहोस्
                       </button>
                     </div>
                     {previewOpen && selectedSource && (
                       <div className="mt-2 max-h-40 overflow-y-auto rounded border border-border bg-secondary/20 p-2 text-xs">
                         <div className="mb-1 font-semibold">
-                          {selectedSource.className} · {selectedSource.subject} (शिक्षक: {selectedSource.teacherName}) का विद्यार्थीहरू:
+                          {selectedSource.className} · {selectedSource.subject} (शिक्षक:{" "}
+                          {selectedSource.teacherName}) का विद्यार्थीहरू:
                         </div>
                         <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
                           {selectedSource.students.map((st, idx) => (
@@ -1045,7 +1331,8 @@ function ClassesByDept() {
                   </>
                 ) : (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    यो कक्षा ({edClassName}) मा हाल अन्य कुनै विषयमा विद्यार्थी भेटिएन। कक्षा सेभ गरेपछि <b>Students</b> बटनबाट विद्यार्थी थप्न सकिन्छ।
+                    यो कक्षा ({edClassName}) मा हाल अन्य कुनै विषयमा विद्यार्थी भेटिएन। कक्षा सेभ गरेपछि{" "}
+                    <b>Students</b> बटनबाट विद्यार्थी थप्न सकिन्छ।
                   </p>
                 )}
               </div>
@@ -1073,7 +1360,23 @@ function ClassesByDept() {
           </div>
         )}
 
-        <EntryDetails title="Class details" open={!!viewedClass} onClose={() => setViewedClass(null)}>{viewedClass && <DetailFields items={[["Class", viewedClass.name], ["Subject", viewedClass.subject], ["Code", viewedClass.code], ["Lecture hours", viewedClass.totalLh], ["Students", studentsOf(viewedClass).join(", ")]]} />}</EntryDetails>
+        <EntryDetails
+          title="Class details"
+          open={!!viewedClass}
+          onClose={() => setViewedClass(null)}
+        >
+          {viewedClass && (
+            <DetailFields
+              items={[
+                ["Class", viewedClass.name],
+                ["Subject", viewedClass.subject],
+                ["Code", viewedClass.code],
+                ["Lecture hours", viewedClass.totalLh],
+                ["Students", studentsOf(viewedClass).join(", ")],
+              ]}
+            />
+          )}
+        </EntryDetails>
         <ul className="divide-y divide-border">
           {list.map((c) => (
             <li
@@ -1089,14 +1392,25 @@ function ClassesByDept() {
                     {c.totalLh} LH · {studentsOf(c).length} students
                     {c.closed && <span className="chip ml-2">disabled / closed</span>}
                     {c.pending && <span className="chip ml-2">subject not upgraded yet</span>}
-                    {!c.centralId && <span className="chip ml-2">not linked to a department class yet</span>}
+                    {!c.centralId && (
+                      <span className="chip ml-2">not linked to a department class yet</span>
+                    )}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                <div
+                  className="flex shrink-0 items-center gap-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <ClassRowDots
                     items={[
                       ["View", () => setViewedClass(c)],
-                      ["Students", () => { sessionStorage.setItem("shikshak-students-cls", c.id); void nav({ to: "/students" }); }],
+                      [
+                        "Students",
+                        () => {
+                          sessionStorage.setItem("shikshak-students-cls", c.id);
+                          void nav({ to: "/students" });
+                        },
+                      ],
                       ["Edit · सम्पादन", () => setEd(structuredClone(c))],
                       [
                         c.closed ? "Enable · सक्रिय बनाउने" : "Disable · निष्क्रिय बनाउने",

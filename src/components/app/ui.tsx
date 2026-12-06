@@ -34,6 +34,18 @@ export function Page({
   );
 }
 
+/** Writes the in-page tab to the address (?tab=) and tells the open-pages strip, so the strip follows tabs changed from inside a page. */
+export function syncTabUrl(tab: string) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState({}, "", url.toString());
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new CustomEvent("shikshak-tab-changed"));
+}
+
 export function Tabs<T extends string>({
   value,
   onChange,
@@ -75,13 +87,7 @@ export function Tabs<T extends string>({
           className={value === k ? "tab-on" : "tab"}
           onClick={() => {
             onChange(k);
-            try {
-              const url = new URL(window.location.href);
-              url.searchParams.set("tab", k);
-              window.history.replaceState({}, "", url.toString());
-            } catch {
-              /* ignore */
-            }
+            syncTabUrl(k);
           }}
         >
           {l}
@@ -266,12 +272,12 @@ function blank(fields: Field[]): Rec {
       f.t === "num"
         ? 0
         : f.t === "date"
-        ? todayBs()
-        : f.t === "sel"
-        ? f.opts?.[0]
-        : f.t === "rows"
-        ? []
-        : "";
+          ? todayBs()
+          : f.t === "sel"
+            ? f.opts?.[0]
+            : f.t === "rows"
+              ? []
+              : "";
   return o;
 }
 
@@ -288,7 +294,10 @@ export function FormFields({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((f) => (
-        <div key={f.k} className={f.t === "area" || f.t === "rows" || f.wide ? "sm:col-span-2" : ""}>
+        <div
+          key={f.k}
+          className={f.t === "area" || f.t === "rows" || f.wide ? "sm:col-span-2" : ""}
+        >
           <label className="lbl">{f.l}</label>
           {f.t === "area" ? (
             <textarea
@@ -344,7 +353,10 @@ function RowsEditor({
   return (
     <div className="space-y-2">
       {value.map((r, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/60 p-2 sm:flex-row">
+        <div
+          key={i}
+          className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background/60 p-2 sm:flex-row"
+        >
           {cols.map(([k, l]) => (
             <textarea
               key={k}
@@ -406,7 +418,9 @@ export function Collection({
   onView?: (r: any) => void;
 }) {
   const { data } = useTeacher();
-  const [ed, setEd] = useState<Rec | null>(() => (openNew ? { ...blank(fields), ...defaults } : null));
+  const [ed, setEd] = useState<Rec | null>(() =>
+    openNew ? { ...blank(fields), ...defaults } : null,
+  );
   const [viewed, setViewed] = useState<Rec | null>(null);
   const editRef = useEditScroll(ed);
   const view = (row: Rec) => {
@@ -415,10 +429,13 @@ export function Collection({
   };
   let list = ((data[k] || []) as Rec[]).filter((x) => Boolean(x) && (filter ? filter(x) : true));
   const [showList, setShowList] = useState(!listToggle);
-  const fullCount = ((data[k] || []) as Rec[]).filter((x) => Boolean(x) && (filter ? filter(x) : true)).length;
+  const fullCount = ((data[k] || []) as Rec[]).filter(
+    (x) => Boolean(x) && (filter ? filter(x) : true),
+  ).length;
   if (listToggle && !showList) list = [];
   list = [...list].sort(
-    sort ?? ((a, b) => String(b?.date ?? b?.from ?? "").localeCompare(String(a?.date ?? a?.from ?? "")))
+    sort ??
+      ((a, b) => String(b?.date ?? b?.from ?? "").localeCompare(String(a?.date ?? a?.from ?? ""))),
   );
   const save = () => {
     if (!ed) return;
@@ -442,26 +459,49 @@ export function Collection({
       updateData((d) => {
         (d[k] as Rec[]).splice(
           (d[k] as Rec[]).findIndex((x) => x.id === id),
-          1
+          1,
         );
       });
     setEd(null);
   };
   return (
     <section className="panel no-print mb-4">
-      <EntryDetails title={title} open={!!viewed} onClose={() => setViewed(null)} onEdit={() => {
-        if (!viewed) return;
-        setEd(structuredClone(viewed));
-        setViewed(null);
-      }}>
-        {viewed && <DetailFields items={fields.map((f): [string, ReactNode] => {
-          const value = viewed[f.k];
-          const display = f.t === "date" ? <Dt d={value} />
-            : f.t === "cls" ? data.classes.find((c) => c.id === value)?.name || "—"
-            : f.t === "rows" ? (Array.isArray(value) ? value : []).map((row: Rec, i: number) => <div key={i} className="mb-2">{f.cols?.map(([key, label]) => <div key={key}><b>{label}:</b> {String(row[key] ?? "")}</div>)}</div>)
-            : String(value ?? "") || "—";
-          return [f.l, display];
-        })} />}
+      <EntryDetails
+        title={title}
+        open={!!viewed}
+        onClose={() => setViewed(null)}
+        onEdit={() => {
+          if (!viewed) return;
+          setEd(structuredClone(viewed));
+          setViewed(null);
+        }}
+      >
+        {viewed && (
+          <DetailFields
+            items={fields.map((f): [string, ReactNode] => {
+              const value = viewed[f.k];
+              const display =
+                f.t === "date" ? (
+                  <Dt d={value} />
+                ) : f.t === "cls" ? (
+                  data.classes.find((c) => c.id === value)?.name || "—"
+                ) : f.t === "rows" ? (
+                  (Array.isArray(value) ? value : []).map((row: Rec, i: number) => (
+                    <div key={i} className="mb-2">
+                      {f.cols?.map(([key, label]) => (
+                        <div key={key}>
+                          <b>{label}:</b> {String(row[key] ?? "")}
+                        </div>
+                      ))}
+                    </div>
+                  ))
+                ) : (
+                  String(value ?? "") || "—"
+                );
+              return [f.l, display];
+            })}
+          />
+        )}
       </EntryDetails>
       <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
         <h2 className="min-w-0 break-words text-lg font-bold">
@@ -479,12 +519,19 @@ export function Collection({
       </div>
       {listToggle && (
         <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold">
-          <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={showList}
+            onChange={(e) => setShowList(e.target.checked)}
+          />
           Show list
         </label>
       )}
       {ed && (
-        <div ref={editRef} className="scroll-mt-24 mb-4 rounded-xl border border-primary/30 bg-secondary/40 p-4 shadow-sm">
+        <div
+          ref={editRef}
+          className="scroll-mt-24 mb-4 rounded-xl border border-primary/30 bg-secondary/40 p-4 shadow-sm"
+        >
           <FormFields fields={fields} value={ed} onChange={setEd} />
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn" onClick={save}>
@@ -518,7 +565,11 @@ export function Collection({
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
               <div className="min-w-0 break-words [overflow-wrap:anywhere]">{summary(r)}</div>
               <div className="shrink-0">
-                <RowActions onView={() => view(r)} onEdit={() => setEd(structuredClone(r))} onDelete={() => del(r.id)} />
+                <RowActions
+                  onView={() => view(r)}
+                  onEdit={() => setEd(structuredClone(r))}
+                  onDelete={() => del(r.id)}
+                />
                 {rowExtra?.(r)}
               </div>
             </div>
@@ -575,7 +626,9 @@ function exportPage(kind: "xls" | "doc") {
     if (!box || seen.has(box)) return;
     seen.add(box);
     const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const heads = Array.from(box.querySelectorAll("h1, h2, h3")).map((h) => `<h3>${esc((h.textContent || "").trim())}</h3>`);
+    const heads = Array.from(box.querySelectorAll("h1, h2, h3")).map(
+      (h) => `<h3>${esc((h.textContent || "").trim())}</h3>`,
+    );
     const tables = Array.from(box.querySelectorAll("table.rtable")).map((tb) => {
       const c = tb.cloneNode(true) as HTMLTableElement;
       c.setAttribute("border", "1");
@@ -587,7 +640,9 @@ function exportPage(kind: "xls" | "doc") {
     parts.push([...heads, ...tables].join("\n"));
   });
   if (!parts.length) {
-    alert("Nothing to export on this page yet. Choose a class / period first so the report is shown.");
+    alert(
+      "Nothing to export on this page yet. Choose a class / period first so the report is shown.",
+    );
     return;
   }
   const css =
@@ -662,7 +717,8 @@ export function Dt({ d }: { d?: string }) {
     const day = weekday(d);
     return (
       <span>
-        {formatted}{day ? ` (${day})` : ""}
+        {formatted}
+        {day ? ` (${day})` : ""}
       </span>
     );
   } catch {

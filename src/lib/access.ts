@@ -8,8 +8,17 @@ export type Access = { allowed: string[] | null; canEdit: boolean };
 /** Permission key for a menu item (top level) or one of its sub-menus (tab). */
 export const menuKey = (to: string, tab?: string) => (tab ? `${to}#${tab}` : to);
 
+/** Pages that gained in-page tabs later. A saved access list written before that only holds the page key, which still allows every tab of the page. */
+export const LEGACY_PAGE_KEYS = ["/students", "/years", "/account", "/admin"];
+export const legacyParentOf = (key: string) => {
+  const i = key.indexOf("#");
+  const parent = i < 0 ? "" : key.slice(0, i);
+  return LEGACY_PAGE_KEYS.includes(parent) ? parent : "";
+};
+
 /** Department and SQC views are off for teachers by default; the administrator switches them on per user. */
-export const isRestrictedKey = (key: string) => key.startsWith("/department") || key.startsWith("/sqc");
+export const isRestrictedKey = (key: string) =>
+  key.startsWith("/department") || key.startsWith("/sqc");
 
 let cache: { uid: string; access: Access } | null = null;
 export function clearAccessCache() {
@@ -19,7 +28,11 @@ export function clearAccessCache() {
 export async function loadAccess(uid: string): Promise<Access> {
   if (cache && cache.uid === uid) return cache.access;
   const sb = supabase as any;
-  const { data } = await sb.from("user_menu_access").select("allowed,can_edit").eq("user_id", uid).maybeSingle();
+  const { data } = await sb
+    .from("user_menu_access")
+    .select("allowed,can_edit")
+    .eq("user_id", uid)
+    .maybeSingle();
   const access: Access = data
     ? { allowed: Array.isArray(data.allowed) ? data.allowed : [], canEdit: data.can_edit !== false }
     : { allowed: null, canEdit: true };
@@ -48,7 +61,9 @@ export function useAccess() {
   const allows = (key: string) => {
     if (!restricted) return true;
     if (!acc || acc.allowed === null) return !isRestrictedKey(key);
-    return acc.allowed.includes(key);
+    if (acc.allowed.includes(key)) return true;
+    const parent = legacyParentOf(key);
+    return !!parent && acc.allowed.includes(parent);
   };
   const canEdit = !restricted || !acc ? true : acc.canEdit;
   return { allows, canEdit, restricted };
