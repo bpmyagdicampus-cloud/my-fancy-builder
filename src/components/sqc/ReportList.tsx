@@ -24,7 +24,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
   const list = useMemo(() => filterReports(rows, filters, classes), [rows, f, span, classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const teacherNames = useMemo(() => [...new Map(rows.map((r) => [r.teacher_id ?? `n:${r.teacher_name}`, r.teacher_name])).entries()], [rows]);
   const chosen = rows.find((r) => r.id === sel) ?? null;
-  const [showList, setShowList] = useState(false);
+  const [showList, setShowList] = useState(!!pendingOnly);
   const removeRow = async (r: Report) => { if (!confirm("Do you want to permanently delete this report?")) return; const x = await deleteReport(r.id); if (!x.ok) alert(x.error); else { setSel(null); onChanged(); } };
   const access = useAccess();
   const editable = canEdit && access.canEdit;
@@ -48,6 +48,7 @@ export function ReportList({ rows, classes, periods, actions, admin, canEdit, on
 
       <div className="print-only mb-3 text-center"><div className="text-xl font-bold">Student Quality Control (SQC) — Reports</div><div className="text-sm">{range.label}{f.status ? ` · ${f.status}` : ""}</div></div>
 
+      {pendingOnly && <p className="no-print mb-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground">SQC बाट अनुरोध भएका सम्बोधन बाँकी रिपोर्ट मात्र देखाइएको छ — View थिचेर Response दिनुहोस्।</p>}
       <label className="no-print mb-2 flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />Show list · सूची देखाउने</label>
       {!showList && <ReportSheet rows={list} classes={classes} periods={periods} actions={actions} label={range.label} onOpen={(id) => setSel(id)} />}
       {showList && (<>

@@ -43,6 +43,13 @@
       "when": 1796353641263,
       "tag": "0005_department_supervision_cloud",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796626951851,
+      "tag": "0006_special_events_signed_in_read",
+      "breakpoints": true
     }
   ]
 }

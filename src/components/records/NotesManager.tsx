@@ -37,6 +37,7 @@ export function NotesManager({ openNew = false }: { openNew?: boolean }) {
   const [draft, setDraft] = useState<Draft | null>(openNew ? blankDraft() : null);
   const [err, setErr] = useState("");
   const [query, setQuery] = useState("");
+  const [showList, setShowList] = useState(false);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -168,10 +169,14 @@ export function NotesManager({ openNew = false }: { openNew?: boolean }) {
             <button type="button" className="btn" onClick={save}>Save</button>
             <button type="button" className="btn-soft" onClick={() => { setDraft(null); setErr(""); }}>Cancel</button>
           </div>
+          <label className="flex items-center gap-1 text-xs font-semibold">
+            <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} />
+            Show list · सूची देखाउने
+          </label>
         </div>
       )}
 
-      {!draft && (
+      {(!draft || showList) && (
         <div className="grid gap-3 md:grid-cols-2">
           {list.map((n) => (
             <div key={n.id} className="panel min-w-0 space-y-2">

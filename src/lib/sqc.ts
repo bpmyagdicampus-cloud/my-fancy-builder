@@ -76,7 +76,7 @@ export function durationMinutes(r: Pick<Report, "held" | "arrival_time" | "depar
   return a === null || d === null || d < a ? null : d - a;
 }
 
-export type Filters = { classId?: string; teacherId?: string; subject?: string; from?: string; to?: string; period?: number; status?: string; q?: string; held?: "yes" | "no" | "" };
+export type Filters = { classId?: string; teacherId?: string; subject?: string; from?: string; to?: string; period?: number; status?: string; q?: string; held?: "yes" | "no" | ""; pending?: boolean };
 export function filterReports(rows: Report[], f: Filters, classes: SqcClass[] = []) {
   const q = (f.q ?? "").trim().toLowerCase();
   return rows.filter((r) => {
@@ -86,6 +86,7 @@ export function filterReports(rows: Report[], f: Filters, classes: SqcClass[] = 
     if (f.from && r.report_date < f.from) return false;
     if (f.to && r.report_date > f.to) return false;
     if (f.period && r.period_no !== f.period) return false;
+    if (f.pending && !isHomeRequest(r)) return false;
     if (f.status && r.status !== f.status) return false;
     if (f.held === "yes" && !r.held) return false;
     if (f.held === "no" && r.held) return false;
