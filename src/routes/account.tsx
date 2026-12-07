@@ -1,4 +1,5 @@
 import { DeviceBackup } from "@/components/app/DeviceBackup";
+import { AdminFullBackup } from "@/components/app/AdminFullBackup";
 import { ExistingActionsMenu } from "@/components/app/RowActions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -156,6 +157,7 @@ function Account() {
             </section>
 
             <DeviceBackup />
+            {c.roles.includes("admin") && <AdminFullBackup />}
             {isStaff(c.roles) && listUnsaved(c.userId).length > 0 && (
               <section className="panel md:col-span-2">
                 <h2 className="mb-1 text-lg font-bold">Unsaved backup copies on this device</h2>
