@@ -22,3 +22,5 @@
 - Entry editors share confirmation and edit-surface scrolling helpers so cancelling an edited save never writes data and opening an editor targets its actual scroll container.
 - Department supervision, review and meeting records use `src/lib/supervision.ts` and department/year-scoped Cloud tables; import missing legacy rows without overwriting shared records and retain deletion markers to prevent stale-device resurrection.
 - Home calendars share `month-calendar.ts` and `BsMonthCalendar`; reuse existing event reads and compute tithi with Astronomy Engine at Kathmandu sunrise so no new database or unverified panchang feed is required.
+
+- Full-campus backups use the managed Lovable Cloud export; keep admin instructions separate from device restore because device backups omit shared records, accounts and storage files.

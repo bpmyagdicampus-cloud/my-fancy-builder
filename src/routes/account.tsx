@@ -24,11 +24,11 @@ export const Route = createFileRoute("/account")({
   head: () => ({
     meta: [
       { title: "My account — Shikshak Diary" },
-      { name: "description", content: "Change your photo, password, background or sign out." },
+      { name: "description", content: "Manage your photo, password and theme, or find full campus backup instructions as an administrator." },
       { property: "og:title", content: "My account — Shikshak Diary" },
       {
         property: "og:description",
-        content: "Change your photo, password, background or sign out.",
+        content: "Manage your photo, password and theme, or find full campus backup instructions as an administrator.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

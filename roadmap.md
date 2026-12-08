@@ -31,3 +31,7 @@
 # Home monthly calendar
 - [x] Show the current BS month, weekdays, astronomical tithi and existing campus events on staff and representative Home.
 - [x] Support month arrows, horizontal swipe/scroll, Today and day details; 13 targeted tests pass and signed-in staff/representative checks pass at desktop, 508px and 360px widths. Existing event details read back without changing records.
+
+# Full campus backup
+- [x] Add admin-only managed-export instructions; no custom all-table dump or unsafe restore. Temporary admin/teacher browser checks passed on desktop/mobile; build OK.
+- [ ] Download the full database export and separate storage files — requires the owner to start export in Lovable.
