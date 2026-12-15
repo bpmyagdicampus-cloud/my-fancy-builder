@@ -82,7 +82,29 @@ function Monthly() {
 
   const [y = 2083, m = 1] = month.split("-").map(Number);
   const days = Array.from({ length: daysInBsMonth(y, m - 1) }, (_, i) => bsKey(y, m - 1, i + 1));
-  const cls = data.classes;
+  // Subjects: never the disabled/closed ones; the teacher ticks which of the rest go into this report.
+  const activeCls = data.classes.filter((c) => !c.closed);
+  const skipKey = `monthly_report_hidden_${profile?.id ?? "local"}`;
+  const [skip, setSkip] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(skipKey) || "[]");
+      if (Array.isArray(v)) setSkip(v.filter((x): x is string => typeof x === "string"));
+    } catch {
+      /* no saved choice yet */
+    }
+  }, [skipKey]);
+  const saveSkip = (next: string[]) => {
+    setSkip(next);
+    try {
+      localStorage.setItem(skipKey, JSON.stringify(next));
+    } catch {
+      /* choice just lasts for this visit */
+    }
+  };
+  const cls = activeCls.filter((c) => !skip.includes(c.id));
+  const clsIds = new Set(cls.map((c) => c.id));
+  const monthDiary = data.diary.filter((e) => e.date.startsWith(month) && clsIds.has(e.classId));
   const off = weeklyOffOf(data);
   const leave = days.filter((d) => data.leaves.some((l) => inRange(d, l.from, l.to))).length;
   const acts = data.acts.filter((a) => a.date.startsWith(month));
@@ -113,7 +135,59 @@ function Monthly() {
 
   return (
     <>
-      <SubmitBar kind="monthly" periodKey={month} summary={{ lh: data.diary.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + (e.lh || 0), 0), entries: data.diary.filter((e) => e.date.startsWith(month)).length }} />
+      <section className="no-print panel mb-3">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <b>रिपोर्टमा देखाउने विषय · Subjects in this report</b>
+          <span className="text-xs text-muted-foreground">
+            ({cls.length} / {activeCls.length} छानिएका)
+          </span>
+          <button type="button" className="btn-soft" onClick={() => saveSkip([])}>
+            सबै छान्ने
+          </button>
+          <button type="button" className="btn-soft" onClick={() => saveSkip(activeCls.map((c) => c.id))}>
+            कुनै नछान्ने
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {activeCls.map((c) => {
+            const on = !skip.includes(c.id);
+            return (
+              <label key={c.id} className={on ? "chip-on cursor-pointer" : "chip cursor-pointer"}>
+                <input
+                  type="checkbox"
+                  className="mr-1.5"
+                  checked={on}
+                  onChange={() => saveSkip(on ? [...skip, c.id] : skip.filter((x) => x !== c.id))}
+                />
+                {c.code || c.subject} ({c.name})
+              </label>
+            );
+          })}
+          {!activeCls.length && (
+            <span className="text-sm text-muted-foreground">
+              कुनै सक्रिय विषय छैन। Setup → Classes & Subjects मा विषय थप्नुहोस्। (Disabled विषय यहाँ देखिँदैनन्।)
+            </span>
+          )}
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          छानिएका विषय मात्र तलको रिपोर्ट, प्रिन्ट र पेश (Submit) मा जान्छन्। यो छनोट यस उपकरणमा सम्झिन्छ।
+        </p>
+      </section>
+      {cls.length ? (
+        <SubmitBar
+          kind="monthly"
+          periodKey={month}
+          summary={{
+            lh: monthDiary.reduce((a, e) => a + (e.lh || 0), 0),
+            entries: monthDiary.length,
+            subjects: cls.map((c) => `${c.code || c.subject} (${c.name})`),
+          }}
+        />
+      ) : (
+        <p className="no-print mb-3 rounded-xl border border-border p-3 text-sm text-muted-foreground">
+          पेश गर्न कम्तीमा एउटा विषय छान्नुहोस्। (Select at least one subject to submit.)
+        </p>
+      )}
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
