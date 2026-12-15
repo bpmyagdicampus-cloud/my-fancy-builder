@@ -14,6 +14,9 @@ import { WEEKDAY_FULL, weeklyOffOf } from "@/lib/migrate";
 import * as D from "@/lib/dm";
 
 export const Route = createFileRoute("/reports")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+  }) as { tab?: string },
   head: () => ({
     meta: [
       { title: "Reports — Shikshak Diary" },
@@ -29,9 +32,14 @@ export const Route = createFileRoute("/reports")({
 
 type T = "month" | "day" | "student" | "progress" | "peer" | "notes" | "inbox";
 
+const REPORT_TABS: T[] = ["month", "day", "student", "progress", "peer", "notes", "inbox"];
+
 function Reports() {
   const { profile } = useTeacher();
-  const [tab, setTab] = useState<T>("month");
+  const search = Route.useSearch();
+  const [tab, setTab] = useState<T>(
+    REPORT_TABS.includes(search.tab as T) ? (search.tab as T) : "month",
+  );
   if (!profile) return <NeedProfile />;
   return (
     <Page title="Reports" actions={<PrintBtn />}>

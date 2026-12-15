@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useTeacher, presentCountOf, updateData, uid } from "@/lib/store";
+import { useTeacher, presentCountOf } from "@/lib/store";
 import { looksLikeSameEvent } from "@/lib/events";
-import { todayBs, fmtBs, inRange, normBs } from "@/lib/bs";
+import { todayBs, fmtBs, inRange, normBs, weekday, WEEKDAYS, WEEKDAYS_NE } from "@/lib/bs";
 import { pct, totalLhDone } from "@/lib/progress";
 import { ACT_CATS } from "@/lib/constants";
 import { Dt } from "@/components/app/ui";
@@ -58,6 +58,8 @@ function HomeStaff() {
   const [campusEvents, setCampusEvents] = useState<D.CampusAnnualEvent[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(true);
   const today = todayBs();
+  /** Weekday of today in Nepali (e.g. बुधबार), shown beside the date. */
+  const todayWd = WEEKDAYS_NE[WEEKDAYS.indexOf(weekday(today))] ?? "";
   // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
   const progressSig = data.classes
     .filter((c) => !c.closed)
@@ -86,22 +88,6 @@ function HomeStaff() {
     void D.publishCourseProgress(rows, profile.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressSig, profile?.name]);
-  const [spOpen, setSpOpen] = useState(false);
-  const [spTitle, setSpTitle] = useState("");
-  /** Saves today's special event on this device's calendar (data.cal), so the calendar shows it too. */
-  const saveSpecial = () => {
-    const t = spTitle.trim();
-    if (!t) return;
-    updateData((d) => {
-      d.cal.push({ id: uid(), type: "Event", title: t, from: today, to: today });
-    });
-    void D.addSpecialEvent(t, today).then((r) => {
-      if (!r.ok) alert(`Saved on this device, but not shared with students: ${r.error}`);
-    });
-    setSpTitle("");
-    setSpOpen(false);
-  };
-
   const admin = cl.roles.includes("admin");
   const headDepts = lk.heads.filter((h) => h.user_id === cl.userId).map((h) => h.department_id);
 
@@ -287,8 +273,12 @@ function HomeStaff() {
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/80 sm:text-sm">
-              <span>
-                Today: <b>{fmtBs(today)}</b>
+              <span className="text-base font-semibold text-foreground sm:text-xl">
+                Today:{" "}
+                <b>
+                  {todayWd ? `${todayWd}, ` : ""}
+                  {fmtBs(today)}
+                </b>
               </span>
               {todayEv.map((e) => {
                 const isHol = /holiday|बिदा|vacation/i.test(e.type);
@@ -303,47 +293,15 @@ function HomeStaff() {
                   </span>
                 );
               })}
-              {!todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && !spOpen && (
-                <button
-                  type="button"
-                  title="आजको विशेष कार्यक्रम थप्न थिच्नुहोस्"
+              {admin && !todayEv.some((e) => !/holiday|बिदा|vacation/i.test(e.type)) && (
+                <Link
+                  to="/setup"
+                  search={{ tab: "calendar", add: "1" }}
+                  title="नयाँ कार्यक्रम थप्ने पूरा फाराममा जानुहोस् (एडमिन मात्र)"
                   className="rounded-full border border-primary/25 bg-card/70 px-2.5 py-0.5 text-xs font-bold text-primary shadow-sm hover:bg-card"
-                  onClick={() => setSpOpen(true)}
                 >
-                  आजको विशेष कार्यक्रम: छैन
-                </button>
-              )}
-              {spOpen && (
-                <div className="flex w-full flex-wrap items-center gap-1.5">
-                  <input
-                    className="field !w-64 !py-1 text-sm"
-                    placeholder="आजको विशेष कार्यक्रमको नाम"
-                    value={spTitle}
-                    autoFocus
-                    onChange={(e) => setSpTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") saveSpecial();
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn !py-1 text-xs"
-                    disabled={!spTitle.trim()}
-                    onClick={saveSpecial}
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-soft !py-1 text-xs"
-                    onClick={() => {
-                      setSpOpen(false);
-                      setSpTitle("");
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
+                  आजको विशेष कार्यक्रम: छैन · + थप्नुहोस्
+                </Link>
               )}
             </div>
           </div>
@@ -387,6 +345,7 @@ function HomeStaff() {
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <Link
               to="/reports"
+              search={{ tab: "progress" }}
               className="truncate text-sm font-bold text-foreground hover:underline"
             >
               कुल कोर्स प्रगति · Course completion
@@ -405,7 +364,8 @@ function HomeStaff() {
               const n = data.diary.filter((e) => e.classId === c.id).length;
               return (
                 <Link
-                  to="/plans"
+                  to="/reports"
+                  search={{ tab: "progress" }}
                   key={c.id}
                   className="block min-w-0 rounded-lg border border-border/70 bg-white/80 px-3 py-2 transition hover:border-teal-500 hover:shadow-sm"
                 >

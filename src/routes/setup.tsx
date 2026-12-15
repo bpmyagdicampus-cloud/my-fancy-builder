@@ -2,7 +2,7 @@ import { confirmEditedSave, useEditScroll } from "@/components/app/editing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { todayBs } from "@/lib/bs";
 import { looksLikeSameEvent } from "@/lib/events";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Page,
   Tabs,
@@ -36,6 +36,10 @@ import {
 } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/setup")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+    add: search.add === "1" || search.add === 1 ? ("1" as const) : undefined,
+  }) as { tab?: string; add?: "1" },
   head: () => ({
     meta: [
       { title: "Setup — Shikshak Diary" },
@@ -57,10 +61,15 @@ export const Route = createFileRoute("/setup")({
 
 type SetupTab = "classes" | "teachers" | "calendar" | "campus" | "weekly" | "all";
 
+const SETUP_TABS: SetupTab[] = ["classes", "teachers", "calendar", "campus", "weekly", "all"];
+
 function Setup() {
   const { profile } = useTeacher();
   const cloud = useCloud();
-  const [tab, setTab] = useState<SetupTab>("classes");
+  const search = Route.useSearch();
+  const [tab, setTab] = useState<SetupTab>(
+    SETUP_TABS.includes(search.tab as SetupTab) ? (search.tab as SetupTab) : "classes",
+  );
   const canEdit = cloud.status !== "ready" || cloud.roles.includes("admin");
   if (!profile) return <NeedProfile />;
   return (
@@ -105,7 +114,7 @@ function Setup() {
 
       {(tab === "teachers" || tab === "all") && <TeacherDetailsSection />}
 
-      {(tab === "calendar" || tab === "all") && <CampusAnnualCalendarSection canEdit={canEdit} />}
+      {(tab === "calendar" || tab === "all") && <CampusAnnualCalendarSection canEdit={canEdit} autoAdd={search.add === "1"} />}
 
       {(tab === "campus" || tab === "all") && <CampusSetup />}
 
@@ -118,7 +127,7 @@ function Setup() {
  * Requirement: Campus Annual Calendar with customizable event types (Admin can add/edit/delete types),
  * events synchronized to cloud and prominently displayed on everyone's Home page.
  */
-function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
+function CampusAnnualCalendarSection({ canEdit, autoAdd = false }: { canEdit: boolean; autoAdd?: boolean }) {
   const { data } = useTeacher();
   const [types, setTypes] = useState<D.CampusCalType[]>([]);
   const [cloudEvents, setCloudEvents] = useState<D.CampusAnnualEvent[]>([]);
@@ -146,10 +155,17 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
     desc: string;
   } | null>(null);
 
+  const [loaded, setLoaded] = useState(false);
+  const autoAddDone = useRef(false);
+
   const loadData = useCallback(async () => {
-    const [tList, evList] = await Promise.all([D.loadCalTypes(), D.loadCampusAnnualEvents()]);
-    setTypes(tList);
-    setCloudEvents(evList);
+    try {
+      const [tList, evList] = await Promise.all([D.loadCalTypes(), D.loadCampusAnnualEvents()]);
+      setTypes(tList);
+      setCloudEvents(evList);
+    } finally {
+      setLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -211,6 +227,14 @@ function CampusAnnualCalendarSection({ canEdit }: { canEdit: boolean }) {
   };
 
   const typeOptions = types.map((t) => t.name);
+
+  // Opened from Home ("आजको विशेष कार्यक्रम"): open the full New Event form once the event types are loaded.
+  useEffect(() => {
+    if (!autoAdd || !canEdit || !loaded || autoAddDone.current) return;
+    autoAddDone.current = true;
+    setEdEvent({ title: "", type: typeOptions[0] || "Event", from: todayBs(), to: "", desc: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAdd, canEdit, loaded]);
   const allEvents = [
     ...cloudEvents.map((e) => ({
       id: e.id,
