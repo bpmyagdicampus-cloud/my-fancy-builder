@@ -8,10 +8,12 @@ import * as C from "@/lib/campus";
 import {
   AUDIENCE_META,
   NOTICE_META,
+  REPEAT_META,
   NoticeDialog,
   audienceText,
   noticeMeta,
   type NoticeAudience,
+  type NoticeRepeat,
   type NoticeType,
   type PopupNotice,
 } from "./GlobalNoticeModal";
@@ -36,6 +38,7 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
     active: true,
     audience: "all" as NoticeAudience,
     deptIds: [] as string[],
+    repeat: "once" as NoticeRepeat,
   });
   const [editingId, setEditingId] = useState<string | null>(null);
   const editRef = useEditScroll(editingId);
@@ -55,7 +58,7 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
   }, [load]);
 
   const resetForm = () => {
-    setForm({ title: "", content: "", type: "general", active: true, audience: "all", deptIds: [] });
+    setForm({ title: "", content: "", type: "general", active: true, audience: "all", deptIds: [], repeat: "once" });
     setEditingId(null);
   };
 
@@ -70,6 +73,7 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
       active: n.is_active,
       audience: n.audience ?? "all",
       deptIds: n.department_ids ?? [],
+      repeat: n.show_mode ?? "once",
     });
     document.getElementById("popup-notice-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -96,18 +100,19 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
       ...base,
       audience: form.audience,
       department_ids: form.audience === "department" ? form.deptIds : [],
+      show_mode: form.repeat,
     };
     const save = (p: Record<string, any>) =>
       editingId ? N.updateNotice(editingId, p) : N.insertNotice({ ...p, created_by: userId ?? null });
     let { error } = await save(payload);
-    const missingColumn = !!error && /audience|department_ids/i.test(errText(error));
-    // Until docs/popup_notices_audience.sql is run, a notice for everyone can still be saved the old way.
-    if (missingColumn && form.audience === "all") ({ error } = await save(base));
+    const missingColumn = !!error && /audience|department_ids|show_mode/i.test(errText(error));
+    // Until docs/popup_notices_audience.sql is run, a plain notice (for everyone, once) can still be saved the old way.
+    if (missingColumn && form.audience === "all" && form.repeat === "once") ({ error } = await save(base));
     setBusy(false);
     if (error) {
       return setErr(
         missingColumn
-          ? "विभाग/विद्यार्थी अनुसार देखाउन पहिले Supabase SQL Editor मा docs/popup_notices_audience.sql चलाउनुहोस्। (Run that SQL file first.)"
+          ? "विभाग/विद्यार्थी/दोहोरिने तरिका प्रयोग गर्न पहिले Supabase SQL Editor मा docs/popup_notices_audience.sql चलाउनुहोस्। (Run that SQL file first.)"
           : errText(error),
       );
     }
@@ -135,7 +140,8 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
       <h2 className="text-lg font-bold">Popup Notice</h2>
       <p className="mb-3 text-xs text-muted-foreground">
         सक्रिय सूचना लगइन गरेपछि, छानिएका प्रयोगकर्तालाई (सबै / निश्चित विभाग / विद्यार्थी) स्क्रिनको बीचमा एक पटक देखिन्छ।
-        बन्द गरेपछि सोही सूचना सोही व्यक्तिलाई फेरि देखिँदैन। यो सूचना गोप्य कुरा राख्ने ठाउँ होइन।
+        कति पटक देखाउने भन्ने पनि छान्न मिल्छ (एक पटक / दिनमा एक पटक / हरेक पटक)। एप खोलेरै राखेका प्रयोगकर्ताले करिब ५ मिनेटमा
+        वा एपमा फर्किँदा नयाँ सूचना पाउँछन्। यो सूचना गोप्य कुरा राख्ने ठाउँ होइन।
       </p>
 
       {err && (
@@ -238,6 +244,38 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
             </div>
           )}
         </div>
+        <div className="sm:col-span-2">
+          <label className="lbl">कति पटक देखाउने · How often</label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(REPEAT_META) as NoticeRepeat[]).map((r) => (
+              <label
+                key={r}
+                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${
+                  form.repeat === r ? "border-primary bg-primary/10" : "border-border"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="notice-repeat"
+                  className="mt-0.5 h-4 w-4"
+                  checked={form.repeat === r}
+                  onChange={() => setForm({ ...form, repeat: r })}
+                />
+                <span>
+                  <span className="block font-semibold">
+                    <span aria-hidden="true">{REPEAT_META[r].icon}</span> {REPEAT_META[r].label}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">{REPEAT_META[r].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {form.repeat === "always" && (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+              सावधान: यो सूचना सक्रिय रहुन्जेल प्रयोगकर्ताले एप खोल्दा/रिफ्रेस गर्दा हरेक पटक देख्छन्। काम सकिएपछि निष्क्रिय गर्न नबिर्सनुहोस्।
+            </p>
+          )}
+        </div>
         <label className="flex items-center gap-2 self-end pb-2 text-sm font-semibold">
           <input
             type="checkbox"
@@ -311,6 +349,11 @@ export function PopupNoticeAdmin({ userId }: { userId?: string | null }) {
                     <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-semibold">
                       {audienceText(n, lk.departments)}
                     </span>
+                    {n.show_mode && n.show_mode !== "once" && (
+                      <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-semibold">
+                        {REPEAT_META[n.show_mode]?.icon} {REPEAT_META[n.show_mode]?.label.split(" (")[0]}
+                      </span>
+                    )}
                     <span className="text-[11px] text-muted-foreground">
                       {new Date(n.created_at).toLocaleDateString()}
                     </span>

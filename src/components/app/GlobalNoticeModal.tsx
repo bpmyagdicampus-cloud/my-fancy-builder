@@ -14,6 +14,8 @@ import {
 export type NoticeType = "general" | "urgent" | "holiday";
 /** Who sees the notice: everyone, people of chosen department(s), or student (class representative) accounts. */
 export type NoticeAudience = "all" | "department" | "students";
+/** How often a person sees the notice: once only, once a day, or every time the app is opened / refreshed. */
+export type NoticeRepeat = "once" | "daily" | "always";
 
 export type PopupNotice = {
   id: string;
@@ -27,6 +29,8 @@ export type PopupNotice = {
   /** missing on notices written before docs/popup_notices_audience.sql was run: treated as "all" */
   audience?: NoticeAudience | null;
   department_ids?: string[] | null;
+  /** missing on older notices: treated as "once" */
+  show_mode?: NoticeRepeat | null;
 };
 
 export const NOTICE_META: Record<
@@ -64,6 +68,12 @@ export const AUDIENCE_META: Record<NoticeAudience, { label: string; icon: string
   students: { label: "विद्यार्थीका लागि", icon: "🎓" },
 };
 
+export const REPEAT_META: Record<NoticeRepeat, { label: string; icon: string; hint: string }> = {
+  once: { label: "एक पटक मात्र", icon: "☑️", hint: "बन्द गरेपछि फेरि देखिँदैन" },
+  daily: { label: "दिनमा एक पटक", icon: "📅", hint: "बन्द गरे पनि भोलिपल्ट फेरि देखिन्छ" },
+  always: { label: "हरेक पटक (एप खोल्दा/रिफ्रेस गर्दा)", icon: "🔔", hint: "एडमिनले निष्क्रिय नगरेसम्म हरेक पटक देखिन्छ" },
+};
+
 /** Short text saying who a notice is for, e.g. "🏢 विभाग: Management, Education". */
 export function audienceText(
   n: { audience?: NoticeAudience | null; department_ids?: string[] | null },
@@ -81,12 +91,37 @@ export function audienceText(
 
 const legacyKey = (id: string) => `dismissed_notice_${id}`;
 const key = (userId: string, id: string) => `dismissed_notice_${userId}_${id}`;
+const dayKey = (userId: string, id: string) => `dismissed_day_${userId}_${id}`;
+/** Today's date on this device (local time), e.g. 2026-12-15. */
+const localDay = () => new Date().toLocaleDateString("en-CA");
 
-function wasDismissed(userId: string, id: string) {
+/** Notices closed since this page was opened. A refresh empties it, which is what brings "every time" notices back. */
+const closedThisVisit = new Set<string>();
+/** After this long away from the app, "every time" notices are shown again on return. */
+const LONG_AWAY_MS = 30 * 60 * 1000;
+/** How often an open app checks for new notices. */
+const POLL_MS = 5 * 60 * 1000;
+
+function wasDismissed(userId: string, n: PopupNotice) {
+  const mode = n.show_mode ?? "once";
+  if (mode === "always") return closedThisVisit.has(n.id);
   try {
-    return localStorage.getItem(key(userId, id)) === "1" || localStorage.getItem(legacyKey(id)) === "1";
+    if (mode === "daily") return closedThisVisit.has(n.id) || localStorage.getItem(dayKey(userId, n.id)) === localDay();
+    return localStorage.getItem(key(userId, n.id)) === "1" || localStorage.getItem(legacyKey(n.id)) === "1";
   } catch {
-    return false;
+    return closedThisVisit.has(n.id);
+  }
+}
+
+function markDismissed(userId: string, n: PopupNotice) {
+  const mode = n.show_mode ?? "once";
+  closedThisVisit.add(n.id);
+  if (mode === "always") return;
+  try {
+    if (mode === "daily") localStorage.setItem(dayKey(userId, n.id), localDay());
+    else localStorage.setItem(key(userId, n.id), "1");
+  } catch {
+    /* storage unavailable: closed for this visit only */
   }
 }
 
@@ -186,13 +221,16 @@ export function GlobalNoticeModal() {
   const [tick, setTick] = useState(0);
   const userId = cl.status === "ready" ? cl.userId : null;
 
+  // Load when the person signs in, again whenever they come back to the app, and every few minutes while it
+  // stays open, so a phone that is never refreshed still gets new notices.
   useEffect(() => {
     if (!userId) {
       setList([]);
       return;
     }
     let cancelled = false;
-    (async () => {
+    let hiddenAt = 0;
+    const load = async () => {
       try {
         const { data, error } = await selectActiveNotices();
         if (cancelled || error) return;
@@ -200,9 +238,28 @@ export function GlobalNoticeModal() {
       } catch {
         // a notice must never break the app
       }
-    })();
+    };
+    void load();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt && Date.now() - hiddenAt > LONG_AWAY_MS) {
+        closedThisVisit.clear();
+        setTick((t) => t + 1);
+      }
+      hiddenAt = 0;
+      void load();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, POLL_MS);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(timer);
     };
   }, [userId]);
 
@@ -218,7 +275,7 @@ export function GlobalNoticeModal() {
       departments: lk.departments,
       heads: lk.heads,
     };
-    return list.filter((n) => visibleTo(n, viewer) && !wasDismissed(userId, n.id));
+    return list.filter((n) => visibleTo(n, viewer) && !wasDismissed(userId, n));
     // `tick` makes the list re-filter after a notice is closed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, userId, lookupDone, lk.departments, lk.heads, cl.roles, cl.me?.dept, tick]);
@@ -227,11 +284,7 @@ export function GlobalNoticeModal() {
   if (!userId || !current) return null;
 
   const close = () => {
-    try {
-      localStorage.setItem(key(userId, current.id), "1");
-    } catch {
-      /* storage unavailable — just close */
-    }
+    markDismissed(userId, current);
     setTick((t) => t + 1);
   };
 
