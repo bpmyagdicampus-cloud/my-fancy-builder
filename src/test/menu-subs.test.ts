@@ -21,17 +21,10 @@ describe("hanging sub-menus", () => {
       "notes",
       "inbox",
     ]);
-    expect(tabsOf("/setup")).toEqual([
-      "classes",
-      "teachers",
-      "calendar",
-      "campus",
-      "weekly",
-      "all",
-    ]);
+    expect(tabsOf("/setup")).toEqual(["classes", "teachers", "calendar", "all"]);
     expect(tabsOf("/students")).toEqual(["add", "list", "remove", "upgrade"]);
     expect(tabsOf("/years")).toEqual(["years", "new", "subjects"]);
-    expect(tabsOf("/admin")).toEqual(["accounts", "year", "notice"]);
+    expect(tabsOf("/admin")).toEqual(["accounts", "campus", "weekly", "notice"]);
     expect(tabsOf("/account")).toEqual(["profile", "password", "theme"]);
   });
 

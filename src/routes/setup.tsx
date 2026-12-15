@@ -14,11 +14,9 @@ import {
   type Field,
 } from "@/components/app/ui";
 import { mutate, updateData, uid, useTeacher, studentsOf, type Cls } from "@/lib/store";
-import { weeklyOffOf } from "@/lib/migrate";
 import { CAL_TYPES } from "@/lib/constants";
 import { PROFILE_FIELDS } from "./profiles";
 import { useCloud } from "@/lib/cloud";
-import { CampusSetup } from "@/components/app/CampusSetup";
 import { DeptTag } from "@/components/app/ClassFields";
 import * as C from "@/lib/campus";
 import { classDataSummary, loadPeerClassSources } from "@/lib/classes";
@@ -59,9 +57,9 @@ export const Route = createFileRoute("/setup")({
   component: Setup,
 });
 
-type SetupTab = "classes" | "teachers" | "calendar" | "campus" | "weekly" | "all";
+type SetupTab = "classes" | "teachers" | "calendar" | "all";
 
-const SETUP_TABS: SetupTab[] = ["classes", "teachers", "calendar", "campus", "weekly", "all"];
+const SETUP_TABS: SetupTab[] = ["classes", "teachers", "calendar", "all"];
 
 function Setup() {
   const { profile } = useTeacher();
@@ -75,7 +73,7 @@ function Setup() {
   return (
     <Page
       title="Setup"
-      sub="कक्षा, विषय, विद्यार्थी, शिक्षक विवरण, क्याम्पस वार्षिक क्यालेन्डर र प्रोफाइल सेटिङ"
+      sub="कक्षा, विषय, विद्यार्थी, शिक्षक विवरण र क्याम्पस वार्षिक क्यालेन्डर"
     >
       <Tabs
         value={tab}
@@ -84,8 +82,6 @@ function Setup() {
           ["classes", "Classes & Subjects"],
           ["teachers", "Teacher details"],
           ["calendar", "Annual Calendar"],
-          ["campus", "Profile & Campus"],
-          ["weekly", "Weekly holidays"],
           ["all", "All"],
         ]}
       />
@@ -116,9 +112,6 @@ function Setup() {
 
       {(tab === "calendar" || tab === "all") && <CampusAnnualCalendarSection canEdit={canEdit} autoAdd={search.add === "1"} />}
 
-      {(tab === "campus" || tab === "all") && <CampusSetup />}
-
-      {(tab === "weekly" || tab === "all") && <WeeklyOff canEdit={canEdit} />}
     </Page>
   );
 }
@@ -906,56 +899,6 @@ function TeacherDetailsSection() {
           </div>
         </div>
       )}
-    </section>
-  );
-}
-
-const DAYS: [string, string][] = [
-  ["Sun", "Sunday · आइतबार"],
-  ["Mon", "Monday · सोमबार"],
-  ["Tue", "Tuesday · मंगलबार"],
-  ["Wed", "Wednesday · बुधबार"],
-  ["Thu", "Thursday · बिहीबार"],
-  ["Fri", "Friday · शुक्रबार"],
-  ["Sat", "Saturday · शनिबार"],
-];
-
-function WeeklyOff({ canEdit }: { canEdit: boolean }) {
-  const { data } = useTeacher();
-  const off = weeklyOffOf(data);
-  const toggle = (d: string) =>
-    canEdit &&
-    updateData((x) => {
-      const cur = weeklyOffOf(x);
-      x.settings = {
-        ...x.settings,
-        weeklyOff: cur.includes(d) ? cur.filter((y) => y !== d) : [...cur, d],
-      };
-    });
-  return (
-    <section className="panel no-print mb-4">
-      <h2 className="mb-1 text-lg font-bold">Weekly holidays</h2>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Selected days are shaded as holidays in the monthly report and warned about when saving a
-        diary entry. {canEdit ? "" : "Only the administrator can change these."}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {DAYS.map(([k, l]) => (
-          <label
-            key={k}
-            className={off.includes(k) ? "chip-on cursor-pointer" : "chip cursor-pointer"}
-          >
-            <input
-              type="checkbox"
-              className="mr-1.5"
-              checked={off.includes(k)}
-              disabled={!canEdit}
-              onChange={() => toggle(k)}
-            />
-            {l}
-          </label>
-        ))}
-      </div>
     </section>
   );
 }

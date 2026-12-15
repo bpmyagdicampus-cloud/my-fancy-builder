@@ -118,7 +118,6 @@ export const MENU_ITEMS: MenuItem[] = [
     who: "staff",
     subs: [
       { labelNe: "दैनिक डायरी र हाजिरी", labelEn: "Daily Diary & Attendance", to: "/diary" },
-      STUDENT_ADD,
     ],
   },
   {
@@ -305,13 +304,6 @@ export const MENU_ITEMS: MenuItem[] = [
         to: "/setup",
         tab: "calendar",
       },
-      {
-        labelNe: "प्रोफाइल र क्याम्पस संरचना",
-        labelEn: "Profile & Campus Setup",
-        to: "/setup",
-        tab: "campus",
-      },
-      { labelNe: "साप्ताहिक बिदा", labelEn: "Weekly Holidays", to: "/setup", tab: "weekly" },
       { labelNe: "सबै सेटअप एकैपटक", labelEn: "All Setup Sections", to: "/setup", tab: "all" },
       { ...STUDENT_ADD, group: "Students · विद्यार्थी" },
       STUDENT_LIST,
@@ -343,7 +335,13 @@ export const MENU_ITEMS: MenuItem[] = [
         to: "/admin",
         tab: "accounts",
       },
-      { labelNe: "शैक्षिक वर्ष नियन्त्रण", labelEn: "Academic Year Control", to: "/admin", tab: "year" },
+      {
+        labelNe: "संस्थागत प्रोफाइल र विभाग सेटअप",
+        labelEn: "Profile & Campus Setup",
+        to: "/admin",
+        tab: "campus",
+      },
+      { labelNe: "साप्ताहिक बिदा", labelEn: "Weekly Holidays", to: "/admin", tab: "weekly" },
       { labelNe: "पप-अप सूचना", labelEn: "Popup Notices", to: "/admin", tab: "notice" },
     ],
   },
