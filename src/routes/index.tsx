@@ -2,13 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTeacher, presentCountOf } from "@/lib/store";
 import { looksLikeSameEvent } from "@/lib/events";
-import { todayBs, fmtBs, inRange, normBs, weekday, WEEKDAYS, WEEKDAYS_NE } from "@/lib/bs";
+import { todayBs, fmtBs, inRange, normBs, weekday } from "@/lib/bs";
+import { Clock } from "lucide-react";
 import { pct, totalLhDone } from "@/lib/progress";
 import { ACT_CATS } from "@/lib/constants";
 import { Dt } from "@/components/app/ui";
 import { LeaveNotices } from "@/components/app/LeaveNotices";
 import { useCloud, isStaff } from "@/lib/cloud";
-import { weeklyOffOf } from "@/lib/migrate";
+import { weeklyOffOf, WEEKDAY_FULL } from "@/lib/migrate";
 import { RepHome } from "@/components/home/RepHome";
 import { BsMonthCalendar } from "@/components/home/BsMonthCalendar";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,27 @@ const sanePeriod = (e: { from: string; to?: string }) => {
 const onDay = (e: { from: string; to?: string }, day: string) =>
   sanePeriod(e) && normBs(day) >= normBs(e.from) && normBs(day) <= normBs(e.to || e.from);
 
+/** Small live clock beside the date; shows this device's local time (updates every second). */
+function LocalClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold tabular-nums text-white shadow-sm sm:text-sm"
+      title="स्थानीय समय · Local time"
+    >
+      <Clock size={14} aria-hidden />
+      {now
+        ? now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })
+        : "--:--:--"}
+    </span>
+  );
+}
+
 function HomeStaff() {
   const { profile, data } = useTeacher();
   const cl = useCloud();
@@ -58,8 +80,8 @@ function HomeStaff() {
   const [campusEvents, setCampusEvents] = useState<D.CampusAnnualEvent[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(true);
   const today = todayBs();
-  /** Weekday of today in Nepali (e.g. बुधबार), shown beside the date. */
-  const todayWd = WEEKDAYS_NE[WEEKDAYS.indexOf(weekday(today))] ?? "";
+  /** Weekday of today in English (e.g. Wednesday), shown with the date. */
+  const todayWd = WEEKDAY_FULL[weekday(today)] ?? "";
   // Publish this teacher's course completion for the class representatives (see docs/phase6/51).
   const progressSig = data.classes
     .filter((c) => !c.closed)
@@ -273,13 +295,11 @@ function HomeStaff() {
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/80 sm:text-sm">
-              <span className="text-base font-semibold text-foreground sm:text-xl">
-                Today:{" "}
-                <b>
-                  {todayWd ? `${todayWd}, ` : ""}
-                  {fmtBs(today)}
-                </b>
+              <span className="rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 px-3.5 py-1 text-base font-extrabold text-white shadow-md sm:text-xl">
+                {todayWd ? `${todayWd}, ` : ""}
+                {fmtBs(today)}
               </span>
+              <LocalClock />
               {todayEv.map((e) => {
                 const isHol = /holiday|बिदा|vacation/i.test(e.type);
                 return (
