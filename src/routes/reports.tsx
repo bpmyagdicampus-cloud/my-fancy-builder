@@ -4,12 +4,12 @@ import { EvalReport } from "@/components/records/EvalReport";
 import { PeerObsList } from "@/components/reports/PeerObsList";
 import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Page, Tabs, ClassSelect, BsDate, BsMonth, PrintHead, Signatures, PrintBtn, NeedProfile } from "@/components/app/ui";
 import { useTeacher, studentsOf, absentNamesOf, presentCountOf, absentCountOf } from "@/lib/store";
 import { BS_MONTHS, bsKey, daysInBsMonth, fmtBs, inRange, todayBs, weekday } from "@/lib/bs";
 import { lhStats, pct, totalLhDone } from "@/lib/progress";
-import { HOLIDAY_TYPES, RESEARCH_CATS } from "@/lib/constants";
+import { CAL_TYPES, HOLIDAY_TYPES, NOTE_CATS, RESEARCH_CATS } from "@/lib/constants";
 import { WEEKDAY_FULL, weeklyOffOf } from "@/lib/migrate";
 import * as D from "@/lib/dm";
 
@@ -548,56 +548,216 @@ function Progress() {
   );
 }
 
-/** Date-wise list of Today's notes for one BS month. Edit or delete them in Records → Today's notes. */
+type ReportRow = {
+  key: string;
+  kind: "note" | "event";
+  category: string;
+  from: string;
+  to: string;
+  title: string;
+  body: ReactNode;
+};
+
+/** Notes and special events, grouped by category, for one BS month or for everything in the open academic year. */
 function NotesReport() {
   const { data } = useTeacher();
+  const [scope, setScope] = useState<"month" | "all">("month");
   const [month, setMonth] = useState(todayBs().slice(0, 7));
-  const [y, m] = month.split("-").map(Number);
-  const rows = data.notes
-    .filter((n) => n.date.startsWith(month))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  const [kind, setKind] = useState<"all" | "notes" | "events">("all");
+  const [cat, setCat] = useState("");
+  const [campusEvents, setCampusEvents] = useState<D.CampusAnnualEvent[]>([]);
+  const [calTypes, setCalTypes] = useState<D.CampusCalType[]>([]);
+
+  useEffect(() => {
+    void Promise.all([D.loadCampusAnnualEvents(), D.loadCalTypes()]).then(([evList, tList]) => {
+      setCampusEvents(evList || []);
+      setCalTypes(tList || []);
+    });
+  }, []);
+
+  const [y = 2083, m = 1] = month.split("-").map(Number);
+
+  const groups = useMemo(() => {
+    const inScope = (from: string, to: string) =>
+      scope === "all" || (from.slice(0, 7) <= month && (to || from).slice(0, 7) >= month);
+    const rows: ReportRow[] = [];
+
+    if (kind !== "events") {
+      for (const n of data.notes) {
+        if (!n.date || !inScope(n.date, n.date)) continue;
+        rows.push({
+          key: `n-${n.id}`,
+          kind: "note",
+          category: n.category || "Other",
+          from: n.date,
+          to: n.date,
+          title: n.title,
+          body:
+            n.category === "Meeting" ? (
+              <>
+                {n.agenda && <div><b>Agenda:</b><div className="whitespace-pre-line">{n.agenda}</div></div>}
+                {n.discussion && <div className="mt-1"><b>Discussion:</b><div className="whitespace-pre-line">{n.discussion}</div></div>}
+                {n.decisions && <div className="mt-1"><b>Decisions:</b><div className="whitespace-pre-line">{n.decisions}</div></div>}
+              </>
+            ) : (
+              n.details
+            ),
+        });
+      }
+    }
+
+    if (kind !== "notes") {
+      // Campus Annual Calendar + this teacher's own calendar (same merge as the monthly report)
+      const events = [
+        ...campusEvents.map((e) => ({
+          id: e.id, type: e.event_type, title: e.title, from: e.from_date, to: e.to_date || e.from_date, desc: e.description || "",
+        })),
+        ...data.cal
+          .filter((c) => !campusEvents.some((ce) => ce.title === c.title && ce.from_date === c.from))
+          .map((c) => ({ id: c.id, type: c.type, title: c.title, from: c.from, to: c.to || c.from, desc: "" })),
+      ];
+      for (const e of events) {
+        // "Regular classes" only marks the teaching period; it is not an event to report on
+        if (!e.from || e.type === "Regular classes" || !inScope(e.from, e.to)) continue;
+        rows.push({
+          key: `e-${e.id}`,
+          kind: "event",
+          category: e.type || "Event",
+          from: e.from,
+          to: e.to,
+          title: e.title,
+          body: e.desc,
+        });
+      }
+    }
+
+    const noteOrder = NOTE_CATS;
+    const eventOrder = [...new Set([...CAL_TYPES, ...calTypes.map((t) => t.name)])];
+    const rank = (k: ReportRow["kind"], c: string) => {
+      const i = (k === "note" ? noteOrder : eventOrder).indexOf(c);
+      return i < 0 ? 999 : i;
+    };
+    const map = new Map<string, { key: string; kind: ReportRow["kind"]; category: string; rows: ReportRow[] }>();
+    for (const r of rows) {
+      const key = `${r.kind}|${r.category}`;
+      if (!map.has(key)) map.set(key, { key, kind: r.kind, category: r.category, rows: [] });
+      map.get(key)!.rows.push(r);
+    }
+    const list = [...map.values()];
+    for (const g of list) g.rows.sort((a, b) => a.from.localeCompare(b.from) || a.title.localeCompare(b.title));
+    list.sort(
+      (a, b) =>
+        (a.kind === b.kind ? 0 : a.kind === "note" ? -1 : 1) ||
+        rank(a.kind, a.category) - rank(b.kind, b.category) ||
+        a.category.localeCompare(b.category),
+    );
+    return list;
+  }, [data.notes, data.cal, campusEvents, calTypes, scope, month, kind]);
+
+  const label = (g: { kind: ReportRow["kind"]; category: string }) => `${g.kind === "note" ? "📝" : "📅"} ${g.category}`;
+  const activeCat = groups.some((g) => g.key === cat) ? cat : "";
+  const shown = activeCat ? groups.filter((g) => g.key === activeCat) : groups;
+  const noteCount = shown.filter((g) => g.kind === "note").reduce((n, g) => n + g.rows.length, 0);
+  const eventCount = shown.filter((g) => g.kind === "event").reduce((n, g) => n + g.rows.length, 0);
+  const when = (r: ReportRow) =>
+    r.to && r.to !== r.from ? `${fmtBs(r.from)} – ${fmtBs(r.to)}` : fmtBs(r.from);
+
   return (
     <>
-      <div className="no-print mb-3 w-72">
-        <BsMonth value={month} onChange={setMonth} />
-      </div>
-      <section className="panel overflow-x-auto print-scroll-reset">
-        <PrintHead title={<>Notes and special events — <b>{BS_MONTHS[m - 1]} {y}</b></>} />
-        <table className="rtable text-sm">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Category</th>
-              <th>Title</th>
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((n) => (
-              <tr key={n.id}>
-                <td>{fmtBs(n.date)}</td>
-                <td>{n.category}</td>
-                <td>{n.title}</td>
-                <td className="whitespace-pre-line">
-                  {n.category === "Meeting" ? (
-                    <>
-                      {n.agenda && <div><b>Agenda:</b><div className="whitespace-pre-line">{n.agenda}</div></div>}
-                      {n.discussion && <div className="mt-1"><b>Discussion:</b><div className="whitespace-pre-line">{n.discussion}</div></div>}
-                      {n.decisions && <div className="mt-1"><b>Decisions:</b><div className="whitespace-pre-line">{n.decisions}</div></div>}
-                    </>
-                  ) : (
-                    n.details
-                  )}
-                </td>
-              </tr>
+      <div className="no-print mb-3 flex flex-wrap items-end gap-3">
+        <div>
+          <label className="lbl">अवधि · Period</label>
+          <div className="flex gap-1.5">
+            <button type="button" className={scope === "month" ? "chip-on" : "chip"} onClick={() => setScope("month")}>
+              निश्चित महिना
+            </button>
+            <button type="button" className={scope === "all" ? "chip-on" : "chip"} onClick={() => setScope("all")}>
+              सबै · All
+            </button>
+          </div>
+        </div>
+        {scope === "month" && (
+          <div className="w-64">
+            <label className="lbl">महिना · Month</label>
+            <BsMonth value={month} onChange={setMonth} />
+          </div>
+        )}
+        <div>
+          <label className="lbl">के हेर्ने · Show</label>
+          <select className="field !w-64" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            <option value="all">नोट र विशेष कार्यक्रम दुवै</option>
+            <option value="notes">नोट मात्र · Notes</option>
+            <option value="events">विशेष कार्यक्रम मात्र · Events</option>
+          </select>
+        </div>
+        <div>
+          <label className="lbl">श्रेणी · Category</label>
+          <select className="field !w-64" value={activeCat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">सबै श्रेणी · All categories</option>
+            {groups.map((g) => (
+              <option key={g.key} value={g.key}>
+                {label(g)} ({g.rows.length})
+              </option>
             ))}
-            {!rows.length && (
-              <tr>
-                <td colSpan={4} className="text-muted-foreground">No notes in this month.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          </select>
+        </div>
+      </div>
+
+      <section className="panel overflow-x-auto print-scroll-reset">
+        <PrintHead
+          title={
+            <>
+              Notes and special events — <b>{scope === "all" ? "All months" : `${BS_MONTHS[m - 1]} ${y}`}</b>
+            </>
+          }
+        />
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="font-semibold">
+            जम्मा: {noteCount} नोट · {eventCount} विशेष कार्यक्रम
+          </span>
+          {groups.map((g) => (
+            <button
+              key={g.key}
+              type="button"
+              className={activeCat === g.key ? "chip-on" : "chip"}
+              onClick={() => setCat(activeCat === g.key ? "" : g.key)}
+              title="यही श्रेणी मात्र हेर्न थिच्नुहोस्"
+            >
+              {label(g)} · {g.rows.length}
+            </button>
+          ))}
+        </div>
+
+        {shown.map((g) => (
+          <div key={g.key} className="mb-5 break-inside-avoid-page">
+            <h3 className="mb-1.5 border-b border-border pb-1 text-base font-bold text-primary">
+              {label(g)} <span className="text-sm font-semibold text-muted-foreground">({g.rows.length})</span>
+            </h3>
+            <table className="rtable text-sm">
+              <thead>
+                <tr>
+                  <th className="w-44">Date</th>
+                  <th>Title</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="whitespace-nowrap">{when(r)}</td>
+                    <td>{r.title}</td>
+                    <td className="whitespace-pre-line">{r.body}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+        {!shown.length && (
+          <p className="text-sm text-muted-foreground">
+            {scope === "all" ? "कुनै नोट वा विशेष कार्यक्रम भेटिएन।" : "यो महिनामा कुनै नोट वा विशेष कार्यक्रम भेटिएन।"} (No notes or special events found.)
+          </p>
+        )}
       </section>
     </>
   );
