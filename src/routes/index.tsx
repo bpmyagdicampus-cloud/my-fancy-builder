@@ -264,7 +264,7 @@ function HomeStaff() {
     p >= 67 ? "bg-emerald-500" : p >= 34 ? "bg-sky-500" : "bg-amber-500";
 
   return (
-    <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
+    <main className="mx-auto w-full max-w-[1800px] px-2.5 py-4 sm:px-3 sm:py-5 lg:px-4 xl:px-5">
       {/* Hero Banner: Large Campus Name + Campus Address underneath */}
       <section className="relative mb-5 overflow-hidden rounded-2xl border border-hero-border bg-gradient-to-br from-hero-1 via-hero-2 to-hero-3 p-4 text-foreground shadow-lg shadow-primary/10 sm:p-6">
         <div

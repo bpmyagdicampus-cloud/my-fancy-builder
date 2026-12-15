@@ -67,7 +67,7 @@ export function OpenTabsBar() {
   };
 
   return (
-    <div className="hidden border-b border-border bg-card px-3 pt-1.5 md:block lg:px-5">
+    <div className="hidden border-b border-indigo-200/70 bg-gradient-to-r from-indigo-50 via-card to-sky-50 px-2.5 pt-1 md:block lg:px-4 dark:border-border dark:from-card dark:via-card dark:to-card">
       <div
         className="flex items-end gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Open pages"
@@ -84,10 +84,10 @@ export function OpenTabsBar() {
                   close(t);
                 }
               }}
-              className={`-mb-px flex shrink-0 items-center rounded-t-lg border text-[15px] font-medium transition-colors ${
+              className={`-mb-px flex shrink-0 items-center rounded-t-md border text-[13px] font-medium transition-colors ${
                 on
-                  ? "border-border border-b-background bg-background text-indigo-700"
-                  : "border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "border-indigo-200 border-t-[3px] border-t-indigo-500 border-b-background bg-background font-semibold text-indigo-700 shadow-[0_-3px_8px_-3px_rgba(79,70,229,0.25)] dark:border-border dark:border-t-indigo-400 dark:text-indigo-300"
+                  : "border-transparent bg-white/70 text-slate-600 hover:bg-white hover:text-indigo-700 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
               }`}
             >
               <button
@@ -96,7 +96,7 @@ export function OpenTabsBar() {
                 aria-selected={on}
                 title={t.label}
                 onClick={() => go(t)}
-                className={`max-w-56 truncate py-2 pl-4 ${t.key === "/" ? "pr-4" : "pr-2"}`}
+                className={`max-w-52 truncate py-1 pl-3 ${t.key === "/" ? "pr-3" : "pr-1.5"}`}
               >
                 {t.label}
               </button>
@@ -106,9 +106,9 @@ export function OpenTabsBar() {
                   aria-label={`Close ${t.label}`}
                   title="Close"
                   onClick={() => close(t)}
-                  className="mr-2 rounded p-0.5 text-slate-500 transition-colors hover:bg-slate-300/70 hover:text-slate-800"
+                  className="mr-1.5 rounded p-0.5 text-slate-400 transition-colors hover:bg-indigo-100 hover:text-indigo-700 dark:hover:bg-white/10"
                 >
-                  <Icon n="x" size={14} />
+                  <Icon n="x" size={12} />
                 </button>
               )}
             </div>
