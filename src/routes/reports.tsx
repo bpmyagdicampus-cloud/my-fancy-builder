@@ -4,7 +4,8 @@ import { EvalReport } from "@/components/records/EvalReport";
 import { PeerObsList } from "@/components/reports/PeerObsList";
 import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { captureHtml } from "@/lib/capture-html";
 import { isOversight, useCloud } from "@/lib/cloud";
 import { TeacherDiaryReport } from "@/components/reports/TeacherDiaryReport";
 import { Page, Tabs, ClassSelect, BsDate, BsMonth, PrintHead, Signatures, PrintBtn, NeedProfile } from "@/components/app/ui";
@@ -94,6 +95,7 @@ function Monthly() {
   const [pickMode, setPickMode] = useState(false);
   const [skip, setSkip] = useState<string[]>([]);
   const cls = pickMode ? activeCls.filter((c) => !skip.includes(c.id)) : activeCls;
+  const reportRef = useRef<HTMLElement>(null);
   const clsIds = new Set(cls.map((c) => c.id));
   const monthDiary = data.diary.filter((e) => e.date.startsWith(month) && clsIds.has(e.classId));
   const off = weeklyOffOf(data);
@@ -182,6 +184,7 @@ function Monthly() {
             entries: monthDiary.length,
             subjects: cls.map((c) => `${c.code || c.subject} (${c.name})`),
           }}
+          getHtml={() => captureHtml(reportRef.current)}
         />
       ) : (
         <p className="no-print mb-3 rounded-xl border border-border p-3 text-sm text-muted-foreground">
@@ -191,7 +194,7 @@ function Monthly() {
       <div className="no-print mb-3 w-72">
         <BsMonth value={month} onChange={setMonth} />
       </div>
-      <section className="panel overflow-x-auto print-scroll-reset">
+      <section ref={reportRef} className="panel overflow-x-auto print-scroll-reset">
         <PrintHead
           title={
             <>
@@ -334,13 +337,19 @@ function Daily() {
   const [d, setD] = useState(todayBs());
   const es = data.diary.filter((e) => e.date === d);
   const acts = data.acts.filter((a) => a.date === d);
+  const reportRef = useRef<HTMLElement>(null);
   return (
     <>
-      <SubmitBar kind="daily" periodKey={d} summary={{ lh: es.reduce((a, e) => a + (e.lh || 0), 0), entries: es.length, activities: acts.length }} />
+      <SubmitBar
+        kind="daily"
+        periodKey={d}
+        summary={{ lh: es.reduce((a, e) => a + (e.lh || 0), 0), entries: es.length, activities: acts.length }}
+        getHtml={() => captureHtml(reportRef.current)}
+      />
       <div className="no-print mb-3 w-80">
         <BsDate value={d} onChange={setD} />
       </div>
-      <section className="panel">
+      <section ref={reportRef} className="panel">
         <PrintHead title={<>Daily Activity Report — {fmtBs(d)} ({weekday(d)})</>} />
         <div className="mb-2 text-sm">
           Teacher: <b>{profile!.name}</b>, {profile!.designation}

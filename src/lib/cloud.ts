@@ -99,7 +99,13 @@ async function handleSession(user: any) {
   try { await bootstrap(user); } finally { booting = null; }
 }
 
+/** The signed-in person. Anyone else's diary that is opened (Admin "Open diary") never shows notes or reminders. */
+let selfId: string | null = null;
+/** Notes/reminders of another teacher's diary, kept aside so they are written back untouched when that diary is saved. */
+const privateParts: Record<string, { notes: unknown; reminders: unknown }> = {};
+
 async function bootstrap(user: any) {
+  selfId = user.id;
   let roles: Role[] = [];
   let me: MyProfile | null = null;
   try {
@@ -239,6 +245,12 @@ async function loadTeacher(id: string) {
     } else row = { content: {}, version: 0 };
   }
   const data = row as { content: unknown; version: number };
+  // Notes and reminders are personal: when this is someone else's diary, hide them and keep them aside.
+  let content: any = data.content ?? {};
+  if (selfId && id !== selfId) {
+    privateParts[id] = { notes: content.notes ?? [], reminders: content.reminders ?? [] };
+    content = { ...content, notes: [], reminders: [] };
+  } else delete privateParts[id];
   const prof = toProfile(p.data);
   const cloudVersion: number = data.version ?? 0;
   writeCache(id, { version: cloudVersion });
@@ -252,13 +264,13 @@ async function loadTeacher(id: string) {
 
   if (pending !== null && hasLocal) {
     // This device has changes that were never saved to the cloud: never overwrite them silently.
-    cloudApply(id, prof, data.content ?? {}, true);
+    cloudApply(id, prof, content, true);
     set({ activeId: id, cloudIds: [...cloudIds] });
     if (Number(pending) === cloudVersion) { dirty = true; void flush(); }
     else set({ save: "conflict", saveMsg: "This device has unsaved changes, but the cloud copy was changed from elsewhere." });
     return;
   }
-  cloudApply(id, prof, data.content ?? {});
+  cloudApply(id, prof, content);
   set({ activeId: id, cloudIds: [...cloudIds], save: "idle", saveMsg: "" });
 }
 
@@ -298,7 +310,9 @@ export async function flush(): Promise<boolean> {
   set({ save: "saving" });
   try {
     const db = getDB();
-    const content = db.data[id] ?? emptyData();
+    const stored = db.data[id] ?? emptyData();
+    const hidden = privateParts[id];
+    const content = hidden ? { ...stored, notes: hidden.notes, reminders: hidden.reminders } : stored;
     const prof = db.profiles.find((p) => p.id === id);
     const v = versions[id] ?? 0;
     const { data, error } = await D.updateTeacherDataIfVersion(id, v, { content, version: v + 1, updated_at: new Date().toISOString() });

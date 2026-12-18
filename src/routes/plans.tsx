@@ -1,3 +1,5 @@
+import { SubmitBar } from "@/components/reports/SubmitBar";
+import { captureHtml } from "@/lib/capture-html";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Component, useEffect, useRef, useState, type ReactNode, type ErrorInfo } from "react";
 import { Button } from "@/components/ui/button";
@@ -89,6 +91,7 @@ function Plans() {
   const [guide, setGuide] = useState(false);
   const [sample, setSample] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
+  const annualRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (lesson || bl) previewRef.current?.scrollIntoView({ block: "start" });
   }, [lesson, bl]);
@@ -125,7 +128,20 @@ function Plans() {
           </label>
         )}
         {c && (
-          <section className="panel">
+          <SubmitBar
+            kind="annual"
+            periodKey={c.id}
+            summary={{
+              label: `${c.name} · ${c.subject}${c.code ? ` (${c.code})` : ""}`,
+              units: units.length,
+              lh: totalPlannedLh,
+              totalLh: c.totalLh,
+            }}
+            getHtml={() => captureHtml(annualRef.current)}
+          />
+        )}
+        {c && (
+          <section ref={annualRef} className="panel">
             <PrintHead title={<>Annual Teaching Plan — {c.name}, {c.subject} {c.code} ({c.year})</>} />
             <div className="mb-2 text-sm">Teacher: <b>{profile.name}</b>, {profile.designation} · Total LH: {c.totalLh} · Planned LH: {totalPlannedLh}</div>
             <table className="rtable">
