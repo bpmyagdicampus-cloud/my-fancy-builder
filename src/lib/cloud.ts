@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as D from "@/lib/data/cloud";
+import { rpcOpenTeacherReadonly } from "@/lib/data/oversight";
 import { cloudApply, cloudRemove, emptyData, exportProfile, getDB, mutate, replaceData, setAfterMutate, type Profile } from "@/lib/store";
 import { toEmail, type Role } from "@/lib/login";
 
@@ -14,6 +15,8 @@ export type CloudState = {
   save: SaveState; saveMsg: string; localMode: boolean;
   /** set when the diary could not be loaded from the cloud; the app stays locked instead of showing empty data */
   loadError: string;
+  /** true while another teacher's diary is open for looking only: nothing is changed or saved */
+  readOnly: boolean;
   /** academic year chosen by the administrator (null when none is set or the feature is not installed yet) */
   activeYear: { id: string; name: string } | null;
   yearList: YearRow[];
@@ -22,7 +25,7 @@ export type CloudState = {
 export type YearRow = { id: string; name: string; is_active: boolean };
 
 const LOCAL_KEY = "shikshak-local-mode";
-const INITIAL: CloudState = { status: "loading", userId: null, email: null, roles: [], me: null, activeId: null, cloudIds: [], save: "idle", saveMsg: "", localMode: false, loadError: "", activeYear: null, yearList: [], yearsReady: false };
+const INITIAL: CloudState = { status: "loading", userId: null, email: null, roles: [], me: null, activeId: null, cloudIds: [], save: "idle", saveMsg: "", localMode: false, loadError: "", readOnly: false, activeYear: null, yearList: [], yearsReady: false };
 let state: CloudState = INITIAL;
 const subs = new Set<() => void>();
 const set = (p: Partial<CloudState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
@@ -89,7 +92,7 @@ let offlineMode = false;
 
 async function handleSession(user: any) {
   if (!user) {
-    if (state.status !== "anon") { cloudRemove([...cloudIds]); cloudIds.clear(); set({ status: "anon", userId: null, email: null, roles: [], me: null, activeId: null, cloudIds: [], save: "idle", saveMsg: "", loadError: "" }); }
+    if (state.status !== "anon") { cloudRemove([...cloudIds]); cloudIds.clear(); set({ status: "anon", userId: null, email: null, roles: [], me: null, activeId: null, readOnly: false, cloudIds: [], save: "idle", saveMsg: "", loadError: "" }); }
     return;
   }
   if (state.userId === user.id && state.status === "ready" && !state.loadError) return;
@@ -218,7 +221,7 @@ export async function signOut(): Promise<boolean> {
   }
   for (const cid of cloudIds) { try { localStorage.removeItem(pk(cid)); localStorage.removeItem(ck(cid)); } catch { /* ignore */ } }
   cloudRemove([...cloudIds]); cloudIds.clear(); dirty = false; offlineMode = false; lastUser = null;
-  set({ status: "anon", userId: null, email: null, roles: [], me: null, activeId: null, cloudIds: [], save: "idle", saveMsg: "", loadError: "", activeYear: null, yearList: [], yearsReady: false });
+  set({ status: "anon", userId: null, email: null, roles: [], me: null, activeId: null, readOnly: false, cloudIds: [], save: "idle", saveMsg: "", loadError: "", activeYear: null, yearList: [], yearsReady: false });
   await D.signOut();
   return true;
 }
@@ -265,13 +268,13 @@ async function loadTeacher(id: string) {
   if (pending !== null && hasLocal) {
     // This device has changes that were never saved to the cloud: never overwrite them silently.
     cloudApply(id, prof, content, true);
-    set({ activeId: id, cloudIds: [...cloudIds] });
+    set({ activeId: id, cloudIds: [...cloudIds], readOnly: false });
     if (Number(pending) === cloudVersion) { dirty = true; void flush(); }
     else set({ save: "conflict", saveMsg: "This device has unsaved changes, but the cloud copy was changed from elsewhere." });
     return;
   }
   cloudApply(id, prof, content);
-  set({ activeId: id, cloudIds: [...cloudIds], save: "idle", saveMsg: "" });
+  set({ activeId: id, cloudIds: [...cloudIds], readOnly: false, save: "idle", saveMsg: "" });
 }
 
 /** Admin: open another teacher's diary (or go back to own with openTeacher(ownId)). */
@@ -280,7 +283,28 @@ export async function openTeacher(id: string) {
     while (saving) await sleep(100);
     if (!(await flush())) throw new Error("Your current diary has changes that are not saved yet. Wait for “Saved ✓” (or fix the warning at the top), then try again.");
   }
+  // leaving a diary that was only being looked at: remove that teacher's data from this device
+  if (state.readOnly && state.activeId && state.activeId !== id) cloudRemove([state.activeId]);
   await loadTeacher(id);
+}
+
+/**
+ * Admin / Administration / Department Head: open a teacher's diary and reports for LOOKING only.
+ * Notes and reminders are never sent (removed in the database), and nothing can be changed or saved.
+ */
+export async function viewTeacherReadOnly(id: string) {
+  if (id === state.userId) return openTeacher(id);
+  if (!state.readOnly && (dirty || saving || state.save === "conflict")) {
+    while (saving) await sleep(100);
+    if (!(await flush())) throw new Error("Your current diary has changes that are not saved yet. Wait for “Saved ✓”, then try again.");
+  }
+  const { data, error } = await rpcOpenTeacherReadonly(id);
+  if (error) throw error;
+  const previous = state.readOnly ? state.activeId : null;
+  set({ readOnly: true });
+  cloudApply(id, toProfile(data.profile), data.content ?? {});
+  if (previous && previous !== id) cloudRemove([previous]);
+  set({ activeId: id, save: "idle", saveMsg: "" });
 }
 
 // ---------- saving ----------
@@ -290,7 +314,7 @@ let saving = false;
 
 function schedule() {
   const id = state.activeId;
-  if (!id || state.status === "anon") return;
+  if (!id || state.status === "anon" || state.readOnly) return;
   // Safety net: while signed in, the open diary must be the cloud diary, otherwise edits would silently stay on this device only.
   if (getDB().current !== id) { queueMicrotask(() => mutate((x) => { x.current = id; }, false, true)); return; }
   if (state.save === "conflict") return;
@@ -303,6 +327,7 @@ function schedule() {
 
 export async function flush(): Promise<boolean> {
   if (timer) { clearTimeout(timer); timer = null; }
+  if (state.readOnly) { dirty = false; return true; }
   const id = state.activeId;
   if (!id || !dirty) return true;
   if (saving) return false;

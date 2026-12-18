@@ -240,6 +240,27 @@ export function AppNav() {
 
   return (
     <header className="no-print sticky top-0 z-30 w-full shrink-0 border-b border-border bg-card shadow-sm">
+      {c.readOnly && (
+        <div className="flex flex-wrap items-center gap-2 bg-amber-400 px-3 py-1.5 text-sm font-semibold text-black md:px-5">
+          <span>
+            👁 {profile?.name || "शिक्षक"} को डायरी हेर्दै · पढ्ने मात्र (केही परिवर्तन सेभ हुँदैन; नोट र रिमाइन्डर देखिँदैनन्)
+          </span>
+          <button
+            type="button"
+            className="rounded-md bg-black px-2.5 py-0.5 text-white"
+            onClick={async () => {
+              try {
+                if (c.userId) await openTeacher(c.userId);
+                void nav({ to: "/reports", search: { tab: "teachers" } });
+              } catch (e: any) {
+                setErr(e?.message || "Failed");
+              }
+            }}
+          >
+            ← आफ्नो डायरीमा फर्कनुहोस्
+          </button>
+        </div>
+      )}
       {/* Top Tier: Campus Name & Address (Desktop), Quick Menu Search & User Account (No install button after login, no toggle button) */}
       <div className="flex items-center gap-2 px-3 py-1.5 sm:gap-2.5 md:px-5">
         {/* Mobile Logo & Title */}

@@ -1,3 +1,4 @@
+import * as O from "@/lib/data/oversight";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Page, Tabs } from "@/components/app/ui";
@@ -59,12 +60,29 @@ function Department() {
   const [tick, setTick] = useState(0);
 
   const admin = cl.roles.includes("admin");
-  const staff = admin || cl.roles.includes("teacher");
+  const administration = cl.roles.includes("administration");
+  const staff = admin || administration || cl.roles.includes("teacher");
+  // Administration: the departments chosen for this person (none chosen = every department), view only
+  const [adminScope, setAdminScope] = useState<string[]>([]);
+  useEffect(() => {
+    if (!administration || admin || !cl.userId) return;
+    let live = true;
+    void O.selectAdministrationScope(cl.userId).then(({ data }: any) => {
+      if (live) setAdminScope(((data ?? []) as { department_id: string }[]).map((r) => r.department_id));
+    });
+    return () => {
+      live = false;
+    };
+  }, [administration, admin, cl.userId]);
   const mine = lk.heads.filter((h) => h.user_id === cl.userId).map((h) => h.department_id);
   const myDeptName = (cl.me?.dept ?? "").trim().toLowerCase();
   // administrator: every department; head: own departments; teacher: the department named in the profile
   const options = lk.departments.filter(
-    (d) => admin || mine.includes(d.id) || (myDeptName && d.name.trim().toLowerCase() === myDeptName)
+    (d) =>
+      admin ||
+      (administration && (!adminScope.length || adminScope.includes(d.id))) ||
+      mine.includes(d.id) ||
+      (myDeptName && d.name.trim().toLowerCase() === myDeptName),
   );
   const canManage = !!dept && (admin || mine.includes(dept));
 
@@ -180,7 +198,7 @@ function Department() {
           </select>
         </div>
         <div className="flex items-end">
-          <span className="chip">{admin ? "Administration" : canManage ? "Department head" : "Teacher · view & progress"}</span>
+          <span className="chip">{admin ? "Administration" : administration ? "Administration · view only" : canManage ? "Department head" : "Teacher · view & progress"}</span>
         </div>
       </div>
 

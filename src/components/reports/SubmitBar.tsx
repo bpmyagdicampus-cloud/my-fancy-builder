@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTeacher } from "@/lib/store";
+import { useCloud } from "@/lib/cloud";
 import { KIND_LABEL, myReportStatus, submitMyReport, type Submission, type SubmissionKind } from "@/lib/submissions";
 
 /**
@@ -15,6 +16,7 @@ export function SubmitBar({
   getHtml?: () => string | null | undefined;
 }) {
   const { profile } = useTeacher();
+  const cloud = useCloud();
   const [sub, setSub] = useState<Submission | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +39,8 @@ export function SubmitBar({
     load();
   };
 
+  // Looking at another teacher's diary: nothing can be submitted on their behalf.
+  if (cloud.readOnly) return null;
   return (
     <div className="no-print mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border p-3 text-sm">
       <b>{KIND_LABEL[kind]}</b>

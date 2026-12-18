@@ -15,3 +15,7 @@ export const deleteAdministrationScope = (userId: string) =>
   sb.from("administration_scope").delete().eq("user_id", userId);
 export const insertAdministrationScope = (rows: { user_id: string; department_id: string }[]) =>
   sb.from("administration_scope").insert(rows);
+export const rpcReportProgress = (upto: string | null, teachers: string[] | null) =>
+  sb.rpc("report_progress", { _upto: upto, _teachers: teachers });
+/** A teacher's diary without notes and reminders, for looking only. */
+export const rpcOpenTeacherReadonly = (teacherId: string) => sb.rpc("open_teacher_readonly", { _teacher: teacherId });
