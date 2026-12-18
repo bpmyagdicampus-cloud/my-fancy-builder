@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { isStaff, signOut, useCloud } from "@/lib/cloud";
+import { isOversight, isStaff, signOut, useCloud } from "@/lib/cloud";
 import { menuKey, useAccess } from "@/lib/access";
 
 // Simple inline icons (no extra package needed)
@@ -53,6 +53,8 @@ export type SubMenuItem = {
   to: string;
   tab?: string;
   group?: string;
+  /** shown only to Admin, Administration and Department Heads */
+  oversight?: boolean;
 };
 export type MenuItem = {
   to: string;
@@ -218,6 +220,13 @@ export const MENU_ITEMS: MenuItem[] = [
         tab: "notes",
       },
       {
+        labelNe: "शिक्षकहरूको दैनिक डायरी प्रतिवेदन",
+        labelEn: "Teachers' Diary Report",
+        to: "/reports",
+        tab: "teachers",
+        oversight: true,
+      },
+      {
         labelNe: "पेस गरिएका प्रतिवेदन र जवाफ",
         labelEn: "Submitted Reports & Replies",
         to: "/reports",
@@ -366,6 +375,7 @@ export function useShell() {
   const local = c.status === "anon" && c.localMode;
   const staff = local || (signed && isStaff(c.roles));
   const admin = signed && c.roles.includes("admin");
+  const oversight = signed && isOversight(c.roles);
   const visible = path === "/login" ? false : signed || local;
   const roleItems = MENU_ITEMS.filter((i) =>
     i.who === "all"
@@ -379,7 +389,9 @@ export function useShell() {
   const access = useAccess();
   const items = roleItems
     .map((i) =>
-      i.subs ? { ...i, subs: i.subs.filter((s) => access.allows(menuKey(s.to, s.tab))) } : i,
+      i.subs
+        ? { ...i, subs: i.subs.filter((s) => (s.oversight ? oversight : access.allows(menuKey(s.to, s.tab)))) }
+        : i,
     )
     .filter((i) => (i.subs ? i.subs.length > 0 : access.allows(i.to)));
   const active = (to: string) =>

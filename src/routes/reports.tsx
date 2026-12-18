@@ -5,6 +5,8 @@ import { PeerObsList } from "@/components/reports/PeerObsList";
 import { SubmissionsInbox } from "@/components/reports/SubmissionsInbox";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { isOversight, useCloud } from "@/lib/cloud";
+import { TeacherDiaryReport } from "@/components/reports/TeacherDiaryReport";
 import { Page, Tabs, ClassSelect, BsDate, BsMonth, PrintHead, Signatures, PrintBtn, NeedProfile } from "@/components/app/ui";
 import { useTeacher, studentsOf, absentNamesOf, presentCountOf, absentCountOf } from "@/lib/store";
 import { BS_MONTHS, bsKey, daysInBsMonth, fmtBs, inRange, todayBs, weekday } from "@/lib/bs";
@@ -30,13 +32,15 @@ export const Route = createFileRoute("/reports")({
   component: Reports,
 });
 
-type T = "month" | "day" | "student" | "progress" | "peer" | "notes" | "inbox";
+type T = "month" | "day" | "student" | "progress" | "peer" | "notes" | "teachers" | "inbox";
 
-const REPORT_TABS: T[] = ["month", "day", "student", "progress", "peer", "notes", "inbox"];
+const REPORT_TABS: T[] = ["month", "day", "student", "progress", "peer", "notes", "teachers", "inbox"];
 
 function Reports() {
   const { profile } = useTeacher();
   const search = Route.useSearch();
+  const cloud = useCloud();
+  const oversight = isOversight(cloud.roles);
   const [tab, setTab] = useState<T>(
     REPORT_TABS.includes(search.tab as T) ? (search.tab as T) : "month",
   );
@@ -53,6 +57,7 @@ function Reports() {
           ["progress", "Plan vs progress"],
           ["peer", "Peer observation feedback"],
           ["notes", "Notes & special events"],
+          ...(oversight ? ([["teachers", "Teachers' diary report"]] as [T, string][]) : []),
           ["inbox", "Submitted · जवाफ"],
         ]}
       />
@@ -62,6 +67,7 @@ function Reports() {
       {tab === "progress" && <Progress />}
       {tab === "peer" && <PeerFeedbackReport />}
       {tab === "notes" && <NotesReport />}
+      {tab === "teachers" && oversight && <TeacherDiaryReport />}
       {tab === "inbox" && <SubmissionsInbox />}
     </Page>
   );

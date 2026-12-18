@@ -40,13 +40,18 @@ async function adminClient() {
 }
 const checkRole = (r: string) => { if (!(ROLES as readonly string[]).includes(r)) throw new Error("Invalid role."); };
 const checkPw = (p: unknown) => { if (typeof p !== "string" || p.length < MIN_PASSWORD) throw new Error(`Password must be at least ${MIN_PASSWORD} characters.`); };
-const rolesFor = (role: string) => (role === "admin" ? ["admin", "teacher"] : [role]);
+// Admin, Administration and Department Head are also teachers (they keep their own diary); each adds its extra powers on top.
+const rolesFor = (role: string) =>
+  role === "admin" || role === "administration" || role === "department_head" ? [role, "teacher"] : [role];
 
 /** Gives the user exactly these roles. New roles are added FIRST, then the others are removed, so a failure can never leave a user without a role. */
 async function setRolesExact(sb: any, userId: string, role: string) {
   const want = rolesFor(role);
+  // Someone who heads a department keeps the Department Head role whatever main role they are given.
+  const heads = await sb.from("department_heads").select("department_id").eq("user_id", userId).limit(1);
+  if (!heads.error && (heads.data ?? []).length && !want.includes("department_head")) want.push("department_head");
   const ins = await D.upsertUserRoles(sb, want.map((r) => ({ user_id: userId, role: r })));
-  if (ins.error) throw new Error(`${ins.error.message}${/enum|invalid input value/i.test(ins.error.message) ? " (Did you run SQL step 01 that adds the student role?)" : ""}`);
+  if (ins.error) throw new Error(`${ins.error.message}${/enum|invalid input value/i.test(ins.error.message) ? " (Did you run docs/phase7/52_roles_step1_enum.sql that adds the Administration and Department Head roles?)" : ""}`);
   const del = await D.deleteOtherUserRoles(sb, userId, want);
   if (del.error) throw new Error(del.error.message);
   if (role !== "student") await D.upsertTeacherDataRow(sb, userId);

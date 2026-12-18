@@ -28,7 +28,11 @@ const subs = new Set<() => void>();
 const set = (p: Partial<CloudState>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useCloud = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state, () => INITIAL);
 export const getCloudState = () => state;
-export const isStaff = (r: Role[]) => r.includes("teacher") || r.includes("admin");
+export const isStaff = (r: Role[]) =>
+  r.includes("teacher") || r.includes("admin") || r.includes("administration") || r.includes("department_head");
+/** Can look at other teachers' reports: Admin, Administration (read-only) and Department Heads (own department). */
+export const isOversight = (r: Role[]) =>
+  r.includes("admin") || r.includes("administration") || r.includes("department_head");
 
 const versions: Record<string, number> = {};
 const lastProf: Record<string, string> = {};

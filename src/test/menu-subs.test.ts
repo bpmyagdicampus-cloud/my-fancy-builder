@@ -19,6 +19,7 @@ describe("hanging sub-menus", () => {
       "progress",
       "peer",
       "notes",
+      "teachers",
       "inbox",
     ]);
     expect(tabsOf("/setup")).toEqual(["classes", "teachers", "calendar", "all"]);

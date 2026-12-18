@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Page, Tabs, syncTabUrl } from "@/components/app/ui";
 import { PopupNoticeAdmin } from "@/components/app/PopupNoticeAdmin";
 import { AccessDialog } from "@/components/app/AccessDialog";
+import { AdministrationScopeDialog } from "@/components/app/AdministrationScopeDialog";
 import { CampusSetup } from "@/components/app/CampusSetup";
 import { WeeklyOffSetup } from "@/components/app/WeeklyOffSetup";
 import { openTeacher, useCloud } from "@/lib/cloud";
@@ -49,11 +50,15 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const roleOf = (r: string[]) =>
   r.includes("admin")
     ? "admin"
-    : r.includes("teacher")
-      ? "teacher"
-      : r.includes("student")
-        ? "student"
-        : "none";
+    : r.includes("administration")
+      ? "administration"
+      : r.includes("department_head")
+        ? "department_head"
+        : r.includes("teacher")
+          ? "teacher"
+          : r.includes("student")
+            ? "student"
+            : "none";
 const EMPTY = {
   login: "",
   name: "",
@@ -77,9 +82,10 @@ function Admin() {
   const [made, setMade] = useState<{ text: string } | null>(null);
   const [sqcClasses, setSqcClasses] = useState<SqcClass[]>([]);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "teacher" | "student">("all");
+  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "administration" | "department_head" | "teacher" | "student">("all");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [accessUser, setAccessUser] = useState<any>(null);
+  const [scopeUser, setScopeUser] = useState<any>(null);
   const [ed, setEd] = useState<{
     id: string;
     login: string;
@@ -160,6 +166,7 @@ function Admin() {
   return (
     <>
       {accessUser && <AccessDialog user={accessUser} onClose={() => setAccessUser(null)} />}
+      {scopeUser && <AdministrationScopeDialog user={scopeUser} onClose={() => setScopeUser(null)} />}
       <Page
         title="Admin"
         sub="शैक्षिक वर्ष नियन्त्रण, नयाँ शिक्षक/विद्यार्थी खाता निर्माण र पासवर्ड व्यवस्थापन"
@@ -233,6 +240,8 @@ function Admin() {
                       onChange={(e) => setF({ ...f, role: e.target.value })}
                     >
                       <option value="teacher">Teacher · शिक्षक</option>
+                      <option value="department_head">Department Head · विभागीय प्रमुख (शिक्षक पनि)</option>
+                      <option value="administration">Administration · प्रशासन (पढ्ने मात्र, शिक्षक पनि)</option>
                       <option value="student">Student · विद्यार्थी</option>
                       <option value="admin">Admin (प्रशासक तथा शिक्षक)</option>
                     </select>
@@ -408,6 +417,8 @@ function Admin() {
                       [
                         ["all", "All"],
                         ["admin", "Admin"],
+                        ["administration", "Administration"],
+                        ["department_head", "Dept head"],
                         ["teacher", "Teacher"],
                         ["student", "Student"],
                       ] as const
@@ -475,6 +486,8 @@ function Admin() {
                             >
                               {roleOf(u.roles) === "none" && <option value="none">none</option>}
                               <option value="teacher">teacher</option>
+                              <option value="department_head">department head</option>
+                              <option value="administration">administration</option>
                               <option value="student">student</option>
                               <option value="admin">admin</option>
                             </select>
@@ -504,6 +517,18 @@ function Admin() {
                               >
                                 Edit
                               </button>
+                              {u.roles.includes("administration") && (
+                                <button
+                                  type="button"
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 font-medium hover:bg-muted"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    setScopeUser(u);
+                                  }}
+                                >
+                                  🏛 Departments to oversee · हेर्ने विभाग
+                                </button>
+                              )}
                               {!u.roles.includes("admin") && (
                                 <button
                                   type="button"

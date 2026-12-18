@@ -13,7 +13,7 @@ export function AccessDialog({ user, onClose }: { user: Target; onClose: () => v
       MENU_ITEMS.filter((i) => i.who === "staff" || i.who === "all").map((i) => ({
         title: i.en,
         items: i.subs
-          ? i.subs.map((s) => ({ key: menuKey(s.to, s.tab), label: s.labelEn }))
+          ? i.subs.filter((s) => !s.oversight).map((s) => ({ key: menuKey(s.to, s.tab), label: s.labelEn }))
           : [{ key: i.to, label: i.en }],
       })),
     [],
