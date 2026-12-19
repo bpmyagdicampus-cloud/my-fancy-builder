@@ -25,7 +25,12 @@ import * as D from "@/lib/dm";
 import { EntryDetails, DetailFields } from "@/components/app/EntryDetails";
 import { RowActions, ActionsMenu } from "@/components/app/RowActions";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { MemberDetailsForm } from "@/components/app/MemberDetailsForm";
+import { MIN_PASSWORD } from "@/lib/login";
 import {
+  adminResetPassword,
+  adminSetDisabled,
+  adminSetRole,
   setupListTeachers,
   setupUpdateTeacher,
   type PeerStudentSource,
@@ -747,11 +752,14 @@ function TeacherDetailsSection() {
       return;
     }
     setNote("");
+    let warn = "";
     if (signedIn) {
       try {
         const r = (await (setupUpdateTeacher as any)({ data: editing })) as Result;
         if (!r.ok) {
-          if (editing.id !== profile?.id) {
+          // "Saved, but …" means the main details are saved and only the new columns are missing in the database
+          if (/^Saved, but/i.test(r.error)) warn = r.error;
+          else if (editing.id !== profile?.id) {
             setNote(r.error);
             return;
           }
@@ -762,17 +770,36 @@ function TeacherDetailsSection() {
           return;
         }
       }
+      // role and active/inactive are changed by the Admin only
+      const before = teachers.find((t) => t.id === editing.id);
+      if (isAdmin && before) {
+        if (editing.role && before.role && editing.role !== before.role) {
+          const r = (await (adminSetRole as any)({ data: { id: editing.id, role: editing.role } })) as Result;
+          if (!r.ok) return setNote(r.error);
+        }
+        if (before.disabled !== undefined && !!editing.disabled !== !!before.disabled) {
+          const r = (await (adminSetDisabled as any)({ data: { id: editing.id, disabled: !!editing.disabled } })) as Result;
+          if (!r.ok) return setNote(r.error);
+        }
+      }
     }
     mutate((x) => {
       const i = x.profiles.findIndex((p) => p.id === editing.id);
       if (i >= 0) {
-        const { canEdit: _, ...clean } = editing;
+        const { canEdit: _, login: _l, role: _r, disabled: _d, phone: _p, qualification: _q, joinedOn: _j, homeAddress: _h, ...clean } = editing;
         x.profiles[i] = { ...x.profiles[i]!, ...clean, id: editing.id };
       }
     });
-    setNote(`Saved details for ${editing.name} · विवरण सुरक्षित भयो।`);
+    setNote(warn || `Saved details for ${editing.name} · विवरण सुरक्षित भयो।`);
     setEditing(null);
     await loadTeachers();
+  };
+
+  const resetPassword = async (t: SetupTeacher) => {
+    const pw = prompt(`${t.name} का लागि नयाँ पासवर्ड (कम्तीमा ${MIN_PASSWORD} अक्षर):`);
+    if (!pw) return;
+    const r = (await (adminResetPassword as any)({ data: { id: t.id, password: pw } })) as Result;
+    setNote(r.ok ? `${t.name} को पासवर्ड बदलियो। नयाँ पासवर्ड: ${pw}` : r.error);
   };
 
   const roleHint = isAdmin
@@ -812,10 +839,20 @@ function TeacherDetailsSection() {
       >
         {viewedTeacher && (
           <DetailFields
-            items={PROFILE_FIELDS.map((f) => [
-              f.l,
-              String(viewedTeacher[f.k as keyof SetupTeacher] ?? "—"),
-            ])}
+            items={[
+              ["Full name", viewedTeacher.name || "—"],
+              ["Phone", viewedTeacher.phone || "—"],
+              ["Address", viewedTeacher.homeAddress || "—"],
+              ["Designation", viewedTeacher.designation || "—"],
+              ["Qualification", viewedTeacher.qualification || "—"],
+              ["Joined on", viewedTeacher.joinedOn || "—"],
+              ...(viewedTeacher.login ? ([["Login email", viewedTeacher.login]] as [string, string][]) : []),
+              ...(viewedTeacher.role ? ([["Role (this campus)", viewedTeacher.role]] as [string, string][]) : []),
+              ["Department", viewedTeacher.dept || "—"],
+              ...(viewedTeacher.disabled !== undefined
+                ? ([["Active in this campus", viewedTeacher.disabled ? "No (deactivated)" : "Yes"]] as [string, string][])
+                : []),
+            ]}
           />
         )}
       </EntryDetails>
@@ -839,20 +876,74 @@ function TeacherDetailsSection() {
               ref={teacherRef}
               className="scroll-mt-24 mb-4 rounded-lg border border-primary/40 bg-secondary/40 p-3"
             >
-              <h3 className="mb-2 text-base font-bold">Edit teacher details ({editing.name})</h3>
-              <FormFields
-                fields={PROFILE_FIELDS}
-                value={editing}
+              <h3 className="mb-2 text-base font-bold">Member details · {editing.name}</h3>
+              <MemberDetailsForm
+                value={{
+                  name: editing.name,
+                  phone: editing.phone ?? "",
+                  homeAddress: editing.homeAddress ?? "",
+                  designation: editing.designation,
+                  qualification: editing.qualification ?? "",
+                  joinedOn: editing.joinedOn ?? "",
+                  dept: editing.dept,
+                }}
                 onChange={(v) => setEditing({ ...editing, ...v })}
-              />
-              <div className="mt-3 flex gap-2">
-                <button type="button" className="btn" onClick={() => void saveTeacher()}>
-                  Save
-                </button>
+                departments={lk.departments}
+                deptDisabled={!isAdmin}
+                loginField={
+                  isAdmin && editing.login !== undefined ? (
+                    <>
+                      <label className="lbl">Login email / ID</label>
+                      <input className="field" value={editing.login} readOnly disabled />
+                    </>
+                  ) : undefined
+                }
+                roleField={
+                  isAdmin && editing.role !== undefined ? (
+                    <>
+                      <label className="lbl">Role (this campus) · भूमिका</label>
+                      <select className="field" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
+                        <option value="teacher">Teacher</option>
+                        <option value="department_head">Department Head</option>
+                        <option value="administration">Administration</option>
+                        <option value="admin">Admin</option>
+                        <option value="student">Student</option>
+                      </select>
+                    </>
+                  ) : undefined
+                }
+              >
+                {isAdmin && editing.disabled !== undefined && (
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={!editing.disabled}
+                      onChange={(e) => setEditing({ ...editing, disabled: !e.target.checked })}
+                    />
+                    Active in this campus (uncheck = deactivate)
+                  </label>
+                )}
+                {!isAdmin && (
+                  <p className="text-xs text-muted-foreground">विभाग, भूमिका र सक्रिय/निष्क्रिय स्थिति Admin ले मात्र बदल्न सक्छ।</p>
+                )}
+              </MemberDetailsForm>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <span className="mr-auto text-xs text-muted-foreground">All changes are saved together.</span>
                 <button type="button" className="btn-soft" onClick={() => setEditing(null)}>
                   Cancel
                 </button>
+                <button type="button" className="btn" onClick={() => void saveTeacher()}>
+                  Save all details
+                </button>
               </div>
+              {isAdmin && signedIn && editing.id !== profile?.id && (
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className="btn-soft" onClick={() => void resetPassword(editing)}>
+                    Reset password
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -870,11 +961,12 @@ function TeacherDetailsSection() {
                   <div className="text-xs text-muted-foreground">
                     {[
                       t.designation && `पद: ${t.designation}`,
+                      t.qualification && `योग्यता: ${t.qualification}`,
                       t.dept && `विभाग: ${t.dept}`,
-                      t.campus && `क्याम्पस: ${t.campus}`,
-                      t.address && `ठेगाना: ${t.address}`,
-                      t.hod && `विभागीय प्रमुख: ${t.hod}`,
-                      t.chief && `क्याम्पस प्रमुख: ${t.chief}`,
+                      t.phone && `फोन: ${t.phone}`,
+                      t.homeAddress && `ठेगाना: ${t.homeAddress}`,
+                      t.joinedOn && `नियुक्ति: ${t.joinedOn}`,
+                      t.disabled && "निष्क्रिय",
                     ]
                       .filter(Boolean)
                       .join(" · ") || "No extra details filled yet."}

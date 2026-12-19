@@ -8,8 +8,33 @@ import * as D from "@/lib/data/admin";
 // Results are RETURNED as { ok, error } (never thrown), so the real reason always reaches the screen.
 // No input validator is declared on purpose (inputs are checked below); this avoids depending on the validator API name of the installed TanStack version.
 
-export type AdminUser = { id: string; login: string; name: string; designation: string; dept: string; campus?: string; address?: string; hod?: string; chief?: string; roles: string[]; disabled: boolean; lastSignIn: string | null };
-export type SetupTeacher = { id: string; name: string; designation: string; dept: string; campus: string; address: string; hod: string; chief: string; canEdit: boolean };
+export type AdminUser = { id: string; login: string; name: string; designation: string; dept: string; phone?: string; qualification?: string; joinedOn?: string; homeAddress?: string; campus?: string; address?: string; hod?: string; chief?: string; roles: string[]; disabled: boolean; lastSignIn: string | null };
+export type SetupTeacher = {
+  id: string; name: string; designation: string; dept: string; campus: string; address: string; hod: string; chief: string; canEdit: boolean;
+  /** member details (Setup -> Teacher details) */
+  phone?: string; qualification?: string; joinedOn?: string; homeAddress?: string;
+  /** only sent to the Admin: login, main role, switched-off flag */
+  login?: string; role?: string; disabled?: boolean;
+};
+
+const MEMBER_COLUMN = /phone|qualification|joined_on|home_address/i;
+const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+/** BS date typed as yyyy/mm/dd or yyyy-mm-dd; anything else is dropped. */
+const cleanJoined = (v: unknown) => {
+  const t = String(v ?? "").trim().replace(/\//g, "-");
+  return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : "";
+};
+const memberPatch = (data: any) => ({
+  phone: clean(data.phone, 30),
+  qualification: clean(data.qualification, 160),
+  joined_on: cleanJoined(data.joinedOn),
+  home_address: clean(data.homeAddress, 200),
+});
+const MEMBER_SQL_NOTE = "Saved, but phone / qualification / joined date / address need docs/phase7/57_member_details.sql to be run in Supabase first.";
+const hasMemberValues = (m: Record<string, string>) => Object.values(m).some(Boolean);
+const mainRoleOf = (r: string[]) =>
+  r.includes("admin") ? "admin" : r.includes("administration") ? "administration" : r.includes("department_head") ? "department_head"
+    : r.includes("teacher") ? "teacher" : r.includes("student") ? "student" : "none";
 export type PeerStudentSource = {
   key: string;
   teacherId: string;
@@ -65,7 +90,9 @@ export const adminListUsers = createServerFn({ method: "POST" })
       const sb = await adminClient();
       const { data: lu, error } = await D.listAuthUsers(sb);
       if (error) throw new Error(error.message);
-      const [p, r] = await Promise.all([D.selectProfileBasics(sb), D.selectAllUserRoles(sb)]);
+      const [p0, r] = await Promise.all([D.selectProfileMembers(sb), D.selectAllUserRoles(sb)]);
+      // older database without the member-details columns: fall back to the basic list
+      const p = p0.error && MEMBER_COLUMN.test(p0.error.message) ? await D.selectProfileBasics(sb) : p0;
       if (p.error) throw new Error(p.error.message);
       const now = Date.now();
       const users: AdminUser[] = (lu.users as any[]).map((u) => {
@@ -75,6 +102,7 @@ export const adminListUsers = createServerFn({ method: "POST" })
           id: u.id,
           login: email.endsWith(`@${LOGIN_DOMAIN}`) ? email.slice(0, -(LOGIN_DOMAIN.length + 1)) : email,
           name: pr?.name ?? "", designation: pr?.designation ?? "", dept: pr?.dept ?? "",
+          phone: pr?.phone ?? "", qualification: pr?.qualification ?? "", joinedOn: pr?.joined_on ?? "", homeAddress: pr?.home_address ?? "",
           campus: pr?.campus ?? "", address: pr?.address ?? "", hod: pr?.hod ?? "", chief: pr?.chief ?? "",
           roles: (r.data ?? []).filter((x: any) => x.user_id === u.id).map((x: any) => x.role),
           disabled: !!u.banned_until && new Date(u.banned_until).getTime() > now,
@@ -87,7 +115,7 @@ export const adminListUsers = createServerFn({ method: "POST" })
 
 export const adminCreateUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async (ctx: any): Promise<Result<{ id: string; login: string }>> => {
+  .handler(async (ctx: any): Promise<Result<{ id: string; login: string; note?: string }>> => {
     let createdId: string | null = null;
     let sb: any = null;
     try {
@@ -109,7 +137,14 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         throw new Error(error.message);
       }
       createdId = created.user.id as string;
-      const up = await D.upsertProfileRow(sb, { id: createdId, name, username: login, designation: String(data.designation ?? "").trim(), dept: String(data.dept ?? "").trim() });
+      const base = { id: createdId, name, username: login, designation: String(data.designation ?? "").trim(), dept: String(data.dept ?? "").trim() };
+      const mem = memberPatch(data);
+      let up = await D.upsertProfileRow(sb, { ...base, ...mem });
+      let note: string | undefined;
+      if (up.error && MEMBER_COLUMN.test(up.error.message)) {
+        up = await D.upsertProfileRow(sb, base);
+        if (hasMemberValues(mem)) note = MEMBER_SQL_NOTE;
+      }
       if (up.error) throw new Error(`profile: ${up.error.message}`);
       await setRolesExact(sb, createdId, data.role);
       if (data.role === "student" && data.classId) {
@@ -117,7 +152,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         const m = await D.upsertSqcMemberRow(sb, { user_id: createdId, class_id: String(data.classId), is_rep: !!data.isRep });
         if (m.error) throw new Error(`class assignment: ${m.error.message}`);
       }
-      return { ok: true, id: createdId, login };
+      return { ok: true, id: createdId, login, ...(note ? { note } : {}) };
     } catch (e) {
       if (createdId && sb) { try { await D.deleteAuthUser(sb, createdId); } catch { /* ignore */ } } // no half-made account is left behind
       return fail(e);
@@ -144,11 +179,16 @@ export const adminUpdateProfile = createServerFn({ method: "POST" })
     try {
       await assertAdmin(ctx.context);
       const data = ctx.data ?? {};
-      const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
       const name = clean(data.name, 120);
       if (!name) throw new Error("Name is required.");
       const patch = { name, designation: clean(data.designation, 120), dept: clean(data.dept, 120), campus: clean(data.campus, 200), address: clean(data.address, 200), hod: clean(data.hod, 120), chief: clean(data.chief, 120) };
-      const { error } = await D.updateProfileRow(await adminClient(), String(data.id), patch);
+      const mem = memberPatch(data);
+      const sb = await adminClient();
+      let { error } = await D.updateProfileRow(sb, String(data.id), { ...patch, ...mem });
+      if (error && MEMBER_COLUMN.test(error.message)) {
+        ({ error } = await D.updateProfileRow(sb, String(data.id), patch));
+        if (!error && hasMemberValues(mem)) throw new Error(MEMBER_SQL_NOTE);
+      }
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) { return fail(e); }
@@ -192,13 +232,15 @@ export const setupListTeachers = createServerFn({ method: "POST" })
     try {
       const uid = String(ctx.context.userId);
       const sb = await adminClient();
-      const [rolesRes, profRes, headsRes, deptsRes, tdRes] = await Promise.all([
+      const [rolesRes, profRes0, headsRes, deptsRes, tdRes] = await Promise.all([
         D.selectAllUserRoles(sb),
-        D.selectProfileBasicsByName(sb),
+        D.selectProfileMembersByName(sb),
         D.selectDepartmentHeadRows(sb),
         D.selectDepartmentNames(sb),
         D.selectAllTeacherContent(sb),
       ]);
+      // older database without the member-details columns: fall back to the basic list
+      const profRes = profRes0.error && MEMBER_COLUMN.test(profRes0.error.message) ? await D.selectProfileBasicsByName(sb) : profRes0;
       if (profRes.error) throw new Error(profRes.error.message);
       const allRoles = (rolesRes.data ?? []) as { user_id: string; role: string }[];
       const myRoles = allRoles.filter((r) => r.user_id === uid).map((r) => r.role);
@@ -240,6 +282,21 @@ export const setupListTeachers = createServerFn({ method: "POST" })
         return false;
       });
 
+      // Login, main role and "switched off" are only sent to the Admin
+      const auth = new Map<string, { login: string; disabled: boolean }>();
+      if (isAdmin) {
+        const lu = await D.listAuthUsers(sb);
+        if (!lu.error) {
+          const now = Date.now();
+          for (const u of lu.data.users as any[]) {
+            const email: string = u.email ?? "";
+            auth.set(u.id, {
+              login: email.endsWith(`@${LOGIN_DOMAIN}`) ? email.slice(0, -(LOGIN_DOMAIN.length + 1)) : email,
+              disabled: !!u.banned_until && new Date(u.banned_until).getTime() > now,
+            });
+          }
+        }
+      }
       const teachers: SetupTeacher[] = filtered.map((p) => ({
         id: p.id,
         name: p.name ?? "",
@@ -249,7 +306,18 @@ export const setupListTeachers = createServerFn({ method: "POST" })
         address: p.address ?? "",
         hod: p.hod ?? "",
         chief: p.chief ?? "",
+        phone: p.phone ?? "",
+        qualification: p.qualification ?? "",
+        joinedOn: p.joined_on ?? "",
+        homeAddress: p.home_address ?? "",
         canEdit: true,
+        ...(isAdmin
+          ? {
+              login: auth.get(p.id)?.login ?? "",
+              disabled: auth.get(p.id)?.disabled ?? false,
+              role: mainRoleOf(allRoles.filter((r) => r.user_id === p.id).map((r) => r.role)),
+            }
+          : {}),
       }));
       return { ok: true, teachers, scope, headDepts: myHeadDeptNames };
     } catch (e) {
@@ -302,19 +370,18 @@ export const setupUpdateTeacher = createServerFn({ method: "POST" })
 
       if (!allowed) throw new Error("तपाइँलाई यो शिक्षकको विवरण सम्पादन गर्ने अनुमति छैन। / You are not allowed to edit this teacher's details.");
 
-      const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
       const name = clean(data.name, 120);
       if (!name) throw new Error("Name is required.");
-      const patch = {
-        name,
-        designation: clean(data.designation, 120),
-        dept: clean(data.dept, 120),
-        campus: clean(data.campus, 200),
-        address: clean(data.address, 200),
-        hod: clean(data.hod, 120),
-        chief: clean(data.chief, 120),
-      };
-      const { error } = await D.updateProfileRow(sb, targetId, patch);
+      // Campus name, address and chief come from the campus setup, and the head from the department, so they are not saved here.
+      // The department itself is chosen by the Admin only.
+      const patch: Record<string, string> = { name, designation: clean(data.designation, 120) };
+      if (isAdmin) patch.dept = clean(data.dept, 120);
+      const mem = memberPatch(data);
+      let { error } = await D.updateProfileRow(sb, targetId, { ...patch, ...mem });
+      if (error && MEMBER_COLUMN.test(error.message)) {
+        ({ error } = await D.updateProfileRow(sb, targetId, patch));
+        if (!error && hasMemberValues(mem)) throw new Error(MEMBER_SQL_NOTE);
+      }
       if (error) throw new Error(error.message);
       return { ok: true };
     } catch (e) {

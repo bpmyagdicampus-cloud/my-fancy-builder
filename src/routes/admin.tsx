@@ -7,6 +7,7 @@ import { PopupNoticeAdmin } from "@/components/app/PopupNoticeAdmin";
 import { AccessDialog } from "@/components/app/AccessDialog";
 import { AdministrationScopeDialog } from "@/components/app/AdministrationScopeDialog";
 import * as C from "@/lib/campus";
+import { MemberDetailsForm } from "@/components/app/MemberDetailsForm";
 import { CampusSetup } from "@/components/app/CampusSetup";
 import { WeeklyOffSetup } from "@/components/app/WeeklyOffSetup";
 import { openTeacher, useCloud } from "@/lib/cloud";
@@ -48,30 +49,6 @@ const genPw = () => {
   return Array.from(a, (n) => chars[n % chars.length]).join("");
 };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** Department chosen from the list set up by the Admin (a department typed earlier that is not in the list is kept). */
-function DeptSelect({
-  value,
-  departments,
-  onChange,
-}: {
-  value: string;
-  departments: { id: string; name: string }[];
-  onChange: (v: string) => void;
-}) {
-  const match = departments.find((d) => d.name.trim().toLowerCase() === (value || "").trim().toLowerCase());
-  return (
-    <select className="field" value={match ? match.name : value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">— छानिएको छैन —</option>
-      {!match && value && <option value={value}>{value} (Setup मा दर्ता छैन)</option>}
-      {departments.map((d) => (
-        <option key={d.id} value={d.name}>
-          {d.name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 const roleOf = (r: string[]) =>
   r.includes("admin")
     ? "admin"
@@ -90,6 +67,10 @@ const EMPTY = {
   role: "teacher",
   designation: "",
   dept: "",
+  phone: "",
+  qualification: "",
+  joinedOn: "",
+  homeAddress: "",
   password: "",
   classId: "",
   isRep: false,
@@ -122,6 +103,10 @@ function Admin() {
     address: string;
     hod: string;
     chief: string;
+    phone: string;
+    qualification: string;
+    joinedOn: string;
+    homeAddress: string;
   } | null>(null);
   const editRef = useEditScroll(ed);
 
@@ -156,6 +141,7 @@ function Admin() {
     setErr("");
     const r = await call(adminCreateUser as any, f);
     if (r.ok) {
+      if ((r as any).note) alert((r as any).note);
       setMade({
         text: `शिक्षक डायरी\nLink: ${location.origin}/login\nID: ${f.login.trim().toLowerCase()}\nPassword: ${f.password}`,
       });
@@ -241,66 +227,38 @@ function Admin() {
                     ✕ बन्द गर्नुहोस्
                   </button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="lbl">Login ID (a-z, 0-9) or e-mail</label>
-                    <input
-                      className="field"
-                      value={f.login}
-                      onChange={(e) => setF({ ...f, login: e.target.value })}
-                    />
+                <h3 className="mb-2 text-base font-bold">Member details · सदस्यको विवरण</h3>
+                <MemberDetailsForm
+                  value={f}
+                  onChange={(v) => setF({ ...f, ...v })}
+                  departments={lk.departments}
+                  loginField={
+                    <>
+                      <label className="lbl">Login email / ID (a-z, 0-9)</label>
+                      <input className="field" value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })} />
+                    </>
+                  }
+                  roleField={
+                    <>
+                      <label className="lbl">Role (this campus) · भूमिका</label>
+                      <select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
+                        <option value="teacher">Teacher · शिक्षक</option>
+                        <option value="department_head">Department Head · विभागीय प्रमुख (शिक्षक पनि)</option>
+                        <option value="administration">Administration · प्रशासन (शिक्षक पनि)</option>
+                        <option value="student">Student · विद्यार्थी</option>
+                        <option value="admin">Admin (प्रशासक तथा शिक्षक)</option>
+                      </select>
+                    </>
+                  }
+                >
+                  <label className="lbl">Password (min {MIN_PASSWORD})</label>
+                  <div className="flex gap-2">
+                    <input className="field" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+                    <button className="btn-soft" onClick={() => setF({ ...f, password: genPw() })}>
+                      New
+                    </button>
                   </div>
-                  <div>
-                    <label className="lbl">Full name · पूरा नाम</label>
-                    <input
-                      className="field"
-                      value={f.name}
-                      onChange={(e) => setF({ ...f, name: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="lbl">Role · भूमिका</label>
-                    <select
-                      className="field"
-                      value={f.role}
-                      onChange={(e) => setF({ ...f, role: e.target.value })}
-                    >
-                      <option value="teacher">Teacher · शिक्षक</option>
-                      <option value="department_head">Department Head · विभागीय प्रमुख (शिक्षक पनि)</option>
-                      <option value="administration">Administration · प्रशासन (पढ्ने मात्र, शिक्षक पनि)</option>
-                      <option value="student">Student · विद्यार्थी</option>
-                      <option value="admin">Admin (प्रशासक तथा शिक्षक)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="lbl">Designation · पद (optional)</label>
-                    <input
-                      className="field"
-                      value={f.designation}
-                      onChange={(e) => setF({ ...f, designation: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="lbl">Department · विभाग (optional)</label>
-                    <DeptSelect value={f.dept} departments={lk.departments} onChange={(v) => setF({ ...f, dept: v })} />
-                  </div>
-                  <div>
-                    <label className="lbl">Password (min {MIN_PASSWORD})</label>
-                    <div className="flex gap-2">
-                      <input
-                        className="field"
-                        value={f.password}
-                        onChange={(e) => setF({ ...f, password: e.target.value })}
-                      />
-                      <button
-                        className="btn-soft"
-                        onClick={() => setF({ ...f, password: genPw() })}
-                      >
-                        New
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                </MemberDetailsForm>
                 {f.role === "student" && sqcClasses.length > 0 && (
                   <div className="mt-3 flex flex-wrap items-end gap-3">
                     <div>
@@ -377,28 +335,22 @@ function Admin() {
                 <p className="mb-3 text-xs text-muted-foreground">
                   Login ID: <b>{ed.login}</b>
                 </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="lbl">Name · नाम</label>
-                    <input className="field" value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="lbl">Designation · पद</label>
-                    <input
-                      className="field"
-                      value={ed.designation}
-                      onChange={(e) => setEd({ ...ed, designation: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="lbl">Department · विभाग</label>
-                    <DeptSelect value={ed.dept} departments={lk.departments} onChange={(v) => setEd({ ...ed, dept: v })} />
-                  </div>
-                  <p className="self-end text-xs text-muted-foreground">
+                <MemberDetailsForm
+                  value={ed}
+                  onChange={(v) => setEd({ ...ed, ...v })}
+                  departments={lk.departments}
+                  loginField={
+                    <>
+                      <label className="lbl">Login email / ID</label>
+                      <input className="field" value={ed.login} readOnly disabled />
+                    </>
+                  }
+                >
+                  <p className="text-xs text-muted-foreground">
                     क्याम्पसको नाम, ठेगाना र क्याम्पस प्रमुख <b>Admin → Profile &amp; Campus</b> बाट, र विभागीय प्रमुख विभागबाट सबैका लागि
-                    आफैँ देखिन्छन्। यहाँ हरेक शिक्षकको लागि छुट्टै लेख्नु पर्दैन।
+                    आफैँ देखिन्छन्। भूमिका र सक्रिय/निष्क्रिय तल सूचीबाट बदल्नुहोस्।
                   </p>
-                </div>
+                </MemberDetailsForm>
                 <div className="mt-3 flex gap-2">
                   <button
                     className="btn"
@@ -411,7 +363,7 @@ function Admin() {
                       })
                     }
                   >
-                    Save details
+                    Save all details
                   </button>
                   <button className="btn-soft" onClick={() => setEd(null)}>
                     Cancel
@@ -533,6 +485,10 @@ function Admin() {
                                     address: u.address ?? "",
                                     hod: u.hod ?? "",
                                     chief: u.chief ?? "",
+                                    phone: u.phone ?? "",
+                                    qualification: u.qualification ?? "",
+                                    joinedOn: u.joinedOn ?? "",
+                                    homeAddress: u.homeAddress ?? "",
                                   });
                                   window.scrollTo({ top: 0, behavior: "smooth" });
                                 }}

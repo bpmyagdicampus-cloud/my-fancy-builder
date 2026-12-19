@@ -12,6 +12,10 @@ export const deleteOtherUserRoles = (c: any, userId: string, keep: string[]) =>
 export const upsertTeacherDataRow = (c: any, userId: string) =>
   c.from("teacher_data").upsert({ teacher_id: userId }, { onConflict: "teacher_id", ignoreDuplicates: true });
 
+const MEMBER_COLS = "id,name,designation,dept,campus,address,hod,chief,phone,qualification,joined_on,home_address";
+/** With phone, qualification, joined date and own address (needs docs/phase7/57_member_details.sql). */
+export const selectProfileMembers = (c: any) => c.from("profiles").select(MEMBER_COLS);
+export const selectProfileMembersByName = (c: any) => c.from("profiles").select(MEMBER_COLS).order("name");
 export const selectProfileBasics = (c: any) => c.from("profiles").select("id,name,designation,dept,campus,address,hod,chief");
 export const upsertProfileRow = (c: any, row: Record<string, any>) => c.from("profiles").upsert(row, { onConflict: "id" });
 export const updateProfileRow = (c: any, id: string, patch: Record<string, any>) => c.from("profiles").update(patch).eq("id", id);
