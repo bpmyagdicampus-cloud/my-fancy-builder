@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { useCampusDisplay, withCampusDisplay } from "./campus-display";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_WEEKLY_OFF, normalizeData } from "./migrate";
 import { uid } from "./id";
@@ -204,7 +206,10 @@ export const useDB = () => useSyncExternalStore(subscribe, snap, () => EMPTY);
 
 export function useTeacher() {
   const d = useDB();
-  const profile = d.profiles.find((p) => p.id === d.current);
+  const campus = useCampusDisplay();
+  const base = d.profiles.find((p) => p.id === d.current);
+  // campus name/address/chief and the department head come from the campus setup, not from each teacher's own profile
+  const profile = useMemo(() => (base ? withCampusDisplay(base, campus) : undefined), [base, campus]);
   const data = profile ? { ...emptyData(), ...d.data[profile.id] } : emptyData();
   return { profile, data, profiles: d.profiles };
 }

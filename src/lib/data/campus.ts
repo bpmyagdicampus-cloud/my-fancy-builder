@@ -7,6 +7,7 @@ const sb = supabase as any;
 
 export const selectCampusProfile = () =>
   sb.from("campus_profile").select("name,address,website,email,phone").eq("id", 1).maybeSingle();
+export const selectCampusChief = () => sb.from("campus_profile").select("chief").eq("id", 1).maybeSingle();
 export const updateCampusProfile = (patch: Record<string, unknown>) =>
   sb.from("campus_profile").update(patch).eq("id", 1).select("id");
 

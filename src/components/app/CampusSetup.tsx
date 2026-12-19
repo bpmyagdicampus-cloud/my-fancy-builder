@@ -134,7 +134,7 @@ function Institution({ d, admin, act }: { d: C.CampusData; admin: boolean; act: 
       <div>
         <h2 className="mb-3 text-lg font-bold">Institutional profile</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          {F("name", "Campus name · क्याम्पसको नाम", true)}{F("address", "Address · ठेगाना", true)}
+          {F("name", "Campus name · क्याम्पसको नाम", true)}{F("address", "Address · ठेगाना", true)}{F("chief", "Campus chief · क्याम्पस प्रमुखको नाम", true)}
           {F("website", "Website")}{F("email", "Email")}{F("phone", "Phone · फोन नं.")}
         </div>
         <div className="mt-3 flex gap-2">

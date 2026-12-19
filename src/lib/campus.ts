@@ -2,18 +2,19 @@ import { useEffect, useState } from "react";
 import { useCloud } from "@/lib/cloud";
 import { friendly, type R } from "@/lib/sqc-data";
 import * as D from "@/lib/data/campus";
+import { refreshCampusDisplay } from "@/lib/campus-display";
 
 // Campus set-up data (docs/phase5/30_campus.sql). Every call runs WITH the signed-in user's login,
 // so the database's row-level security decides who may see or change what — not this code.
 
-export type CampusProfile = { name: string; address: string; website: string; email: string; phone: string };
+export type CampusProfile = { name: string; address: string; website: string; email: string; phone: string; chief: string };
 export type Department = { id: string; name: string };
 export type Head = { user_id: string; department_id: string };
 export type CampusClass = { id: string; department_id: string; name: string };
 export type CampusStudent = { id: string; class_id: string; name: string; roll: number; active: boolean; history: string[] };
 export type CampusData = { profile: CampusProfile; departments: Department[]; heads: Head[]; classes: CampusClass[]; students: CampusStudent[] };
 
-export const EMPTY_PROFILE: CampusProfile = { name: "", address: "", website: "", email: "", phone: "" };
+export const EMPTY_PROFILE: CampusProfile = { name: "", address: "", website: "", email: "", phone: "", chief: "" };
 
 async function run<T>(p: PromiseLike<{ data: any; error: any }>, pick: (d: any) => T): Promise<R<T>> {
   try { const { data, error } = await p; return error ? { ok: false, error: nice(error) } : { ok: true, data: pick(data) }; }
@@ -40,28 +41,52 @@ export function sortDepartments<T extends { name: string }>(list: T[]): T[] {
 
 export async function loadCampus(): Promise<R<CampusData>> {
   try {
-    const [p, d, h, c] = await Promise.all([
+    const [p, d, h, c, chief] = await Promise.all([
       D.selectCampusProfile(),
       D.selectDepartments(),
       D.selectDepartmentHeads(),
       D.selectSetupClasses(),
+      D.selectCampusChief(), // separate on purpose: older databases do not have this column yet
     ]);
     for (const r of [p, d, h, c]) if (r.error) return { ok: false, error: nice(r.error) };
     return { ok: true, data: {
-      profile: { ...EMPTY_PROFILE, ...(p.data ?? {}) },
+      profile: { ...EMPTY_PROFILE, ...(p.data ?? {}), chief: chief.error ? "" : chief.data?.chief ?? "" },
       departments: sortDepartments(d.data ?? []), heads: h.data ?? [], classes: c.data ?? [],
       students: [], // students are managed in "Upgrade Students" (each teacher's own class lists)
     } };
   } catch (e) { return { ok: false, error: `No connection (${e instanceof Error ? e.message : e}).` }; }
 }
 
-export const saveProfile = (v: CampusProfile) => run(D.updateCampusProfile({ ...v, updated_at: new Date().toISOString() }), () => true);
+export async function saveProfile(v: CampusProfile): Promise<R<true>> {
+  const { chief, ...rest } = v;
+  const at = new Date().toISOString();
+  let r = await run(D.updateCampusProfile({ ...rest, chief, updated_at: at }), () => true as const);
+  if (!r.ok && /chief/i.test(r.error)) {
+    // database not updated yet (docs/phase7/56_campus_display.sql): save everything else
+    r = await run(D.updateCampusProfile({ ...rest, updated_at: at }), () => true as const);
+    if (r.ok && chief) {
+      void refreshCampusDisplay();
+      return { ok: false, error: "Saved, but the campus chief name needs docs/phase7/56_campus_display.sql to be run in Supabase first." };
+    }
+  }
+  if (r.ok) void refreshCampusDisplay();
+  return r;
+}
 export const addDepartment = (name: string) => run(D.insertDepartment(name.trim()), () => true);
-export const renameDepartment = (id: string, name: string) => run(D.updateDepartment(id, name.trim()), () => true);
+export const renameDepartment = (id: string, name: string) =>
+  run(D.updateDepartment(id, name.trim()), () => true).then((r) => {
+    if (r.ok) void refreshCampusDisplay();
+    return r;
+  });
 export const deleteDepartment = (id: string) => run(D.deleteDepartment(id), () => true);
-export const setHead = (user_id: string, department_id: string, on: boolean) => on
-  ? run(D.upsertDepartmentHead(user_id, department_id), () => true)
-  : run(D.deleteDepartmentHead(user_id, department_id), () => true);
+export const setHead = (user_id: string, department_id: string, on: boolean) =>
+  (on
+    ? run(D.upsertDepartmentHead(user_id, department_id), () => true)
+    : run(D.deleteDepartmentHead(user_id, department_id), () => true)
+  ).then((r) => {
+    if (r.ok) void refreshCampusDisplay();
+    return r;
+  });
 
 export const addClass = (department_id: string, name: string) => run(D.insertSetupClass(department_id, name.trim()), () => true);
 export const renameClass = (id: string, name: string) => run(D.updateSetupClass(id, name.trim()), () => true);

@@ -15,6 +15,7 @@ import { AuthGate, Background } from "../components/app/auth";
 import { BottomNav, ShellFrame, Sidebar } from "../components/app/Shell";
 import { GlobalNoticeModal } from "../components/app/GlobalNoticeModal";
 import { LeaveSync } from "../components/app/LeaveSync";
+import { CampusDisplaySync } from "../components/app/CampusDisplaySync";
 import { ProgressSync } from "../components/app/ProgressSync";
 import appCss from "../styles.css?url";
 import { reportError } from "../lib/error-report";
@@ -169,6 +170,7 @@ function RootComponent() {
       <GlobalNoticeModal />
       <LeaveSync />
       <ProgressSync />
+      <CampusDisplaySync />
     </QueryClientProvider>
   );
 }

@@ -6,6 +6,7 @@ import { Page, Tabs, syncTabUrl } from "@/components/app/ui";
 import { PopupNoticeAdmin } from "@/components/app/PopupNoticeAdmin";
 import { AccessDialog } from "@/components/app/AccessDialog";
 import { AdministrationScopeDialog } from "@/components/app/AdministrationScopeDialog";
+import * as C from "@/lib/campus";
 import { CampusSetup } from "@/components/app/CampusSetup";
 import { WeeklyOffSetup } from "@/components/app/WeeklyOffSetup";
 import { openTeacher, useCloud } from "@/lib/cloud";
@@ -47,6 +48,30 @@ const genPw = () => {
   return Array.from(a, (n) => chars[n % chars.length]).join("");
 };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Department chosen from the list set up by the Admin (a department typed earlier that is not in the list is kept). */
+function DeptSelect({
+  value,
+  departments,
+  onChange,
+}: {
+  value: string;
+  departments: { id: string; name: string }[];
+  onChange: (v: string) => void;
+}) {
+  const match = departments.find((d) => d.name.trim().toLowerCase() === (value || "").trim().toLowerCase());
+  return (
+    <select className="field" value={match ? match.name : value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">— छानिएको छैन —</option>
+      {!match && value && <option value={value}>{value} (Setup मा दर्ता छैन)</option>}
+      {departments.map((d) => (
+        <option key={d.id} value={d.name}>
+          {d.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 const roleOf = (r: string[]) =>
   r.includes("admin")
     ? "admin"
@@ -86,6 +111,7 @@ function Admin() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [accessUser, setAccessUser] = useState<any>(null);
   const [scopeUser, setScopeUser] = useState<any>(null);
+  const lk = C.useLookup();
   const [ed, setEd] = useState<{
     id: string;
     login: string;
@@ -256,11 +282,7 @@ function Admin() {
                   </div>
                   <div>
                     <label className="lbl">Department · विभाग (optional)</label>
-                    <input
-                      className="field"
-                      value={f.dept}
-                      onChange={(e) => setF({ ...f, dept: e.target.value })}
-                    />
+                    <DeptSelect value={f.dept} departments={lk.departments} onChange={(v) => setF({ ...f, dept: v })} />
                   </div>
                   <div>
                     <label className="lbl">Password (min {MIN_PASSWORD})</label>
@@ -356,26 +378,26 @@ function Admin() {
                   Login ID: <b>{ed.login}</b>
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      ["name", "Name · नाम"],
-                      ["designation", "Designation · पद"],
-                      ["dept", "Department · विभाग"],
-                      ["campus", "Campus · क्याम्पस"],
-                      ["address", "Address · ठेगाना"],
-                      ["hod", "Head of department"],
-                      ["chief", "Campus chief"],
-                    ] as const
-                  ).map(([k, l]) => (
-                    <div key={k}>
-                      <label className="lbl">{l}</label>
-                      <input
-                        className="field"
-                        value={ed[k]}
-                        onChange={(e) => setEd({ ...ed, [k]: e.target.value })}
-                      />
-                    </div>
-                  ))}
+                  <div>
+                    <label className="lbl">Name · नाम</label>
+                    <input className="field" value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="lbl">Designation · पद</label>
+                    <input
+                      className="field"
+                      value={ed.designation}
+                      onChange={(e) => setEd({ ...ed, designation: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="lbl">Department · विभाग</label>
+                    <DeptSelect value={ed.dept} departments={lk.departments} onChange={(v) => setEd({ ...ed, dept: v })} />
+                  </div>
+                  <p className="self-end text-xs text-muted-foreground">
+                    क्याम्पसको नाम, ठेगाना र क्याम्पस प्रमुख <b>Admin → Profile &amp; Campus</b> बाट, र विभागीय प्रमुख विभागबाट सबैका लागि
+                    आफैँ देखिन्छन्। यहाँ हरेक शिक्षकको लागि छुट्टै लेख्नु पर्दैन।
+                  </p>
                 </div>
                 <div className="mt-3 flex gap-2">
                   <button
